@@ -37,7 +37,7 @@ vesta_demo_find_bin() {
   local name="$1"
   local candidate
   for candidate in \
-    "${VESTA_BIN_DIR:-}/$name" \
+    "${VESTA_BIN_DIR:+$VESTA_BIN_DIR/$name}" \
     "$VESTA_ROOT/build/release/$name" \
     "$VESTA_ROOT/build/release/benchmarks/$name" \
     "$VESTA_ROOT/build/debug/$name" \
@@ -61,24 +61,68 @@ vesta_demo_sanitize_label() {
   local raw="$1"
   raw="${raw//\\/\\\\}"
   raw="${raw//\"/\\\"}"
-  raw="${raw//$'\n'/ }"
+  raw="${raw//$'\n'/\\n}"
+  raw="${raw//$'\r'/\\r}"
+  raw="${raw//$'\t'/\\t}"
   printf '%s' "$raw"
 }
+
+vesta_demo_export_event() (
+  local dir="$1" sample="$2"
+  local metric_file="$dir/vesta_demo_event.prom"
+  local line previous count=1 tmp
+
+  mkdir -p "$dir" || exit 1
+  exec 9>"$dir/.vesta_demo_event.lock" || exit 1
+  flock 9 || exit 1
+  tmp="$(mktemp "$dir/.vesta_demo_event.XXXXXX")" || exit 1
+  trap 'rm -f -- "$tmp"' EXIT
+  if [[ -f "$metric_file" ]]; then
+    while IFS= read -r line; do
+      if [[ "$line" == "$sample "* ]]; then
+        previous="${line##* }"
+        [[ "$previous" =~ ^(0|[1-9][0-9]*)$ ]] || exit 1
+        count=$(( previous + 1 ))
+      else
+        printf '%s\n' "$line" || exit 1
+      fi
+    done < "$metric_file"
+  else
+    printf '# HELP vesta_demo_event Counter of demo lifecycle events for Grafana annotations.\n'
+    printf '# TYPE vesta_demo_event counter\n'
+  fi > "$tmp" || exit 1
+  printf '%s %d\n' "$sample" "$count" >> "$tmp" || exit 1
+  chmod 0644 "$tmp" && mv -- "$tmp" "$metric_file" || exit 1
+
+  if [[ -n "${VESTA_PUSHGATEWAY_URL:-}" ]] && command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 2 -X PUT --data-binary "@$metric_file" \
+      "${VESTA_PUSHGATEWAY_URL%/}/metrics/job/vesta_demo" >/dev/null 2>&1 || true
+  fi
+  printf '%d\n' "$count"
+)
 
 vesta_demo_event() {
   local scenario="${1:-unknown}"
   local event="${2:-step}"
   local detail="${3:-}"
-  local ts epoch key count
+  local ts epoch key count sample
+  local metric_dir="${VESTA_TEXTFILE_DIR:-}"
+  if [[ ! "$scenario" =~ ^[a-zA-Z0-9_-]+$ || ! "$event" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+    vesta_demo_die "invalid scenario or event name"
+  fi
   ts="$(vesta_demo_ts)"
   epoch="$(vesta_demo_epoch)"
   key="${scenario}:${event}"
   count=$(( ${VESTA_DEMO_EVENT_COUNTS["$key"]:-0} + 1 ))
+  if [[ -n "${VESTA_PUSHGATEWAY_URL:-}" && -z "$metric_dir" ]]; then
+    metric_dir="$VESTA_ROOT/build/tmp/demo-events"
+  fi
+  if [[ -n "$metric_dir" ]]; then
+    printf -v sample 'vesta_demo_event{scenario="%s",event="%s"}' "$scenario" "$event"
+    count="$(vesta_demo_export_event "$metric_dir" "$sample")" \
+      || vesta_demo_die "could not publish demo event to $metric_dir"
+  fi
   VESTA_DEMO_EVENT_COUNTS["$key"]="$count"
-
-  local esc_scenario esc_event
-  esc_scenario="$(vesta_demo_sanitize_label "$scenario")"
-  esc_event="$(vesta_demo_sanitize_label "$event")"
 
   printf '[vesta_demo_event] ts=%s scenario=%s event=%s count=%d%s\n' \
     "$ts" "$scenario" "$event" "$count" "${detail:+ detail=$detail}"
@@ -86,33 +130,8 @@ vesta_demo_event() {
   if [[ -n "${VESTA_DEMO_EVENT_LOG:-}" ]]; then
     mkdir -p "$(dirname "$VESTA_DEMO_EVENT_LOG")"
     printf '{"ts":"%s","epoch":%s,"scenario":"%s","event":"%s","count":%d,"detail":"%s"}\n' \
-      "$ts" "$epoch" "$esc_scenario" "$esc_event" "$count" "$(vesta_demo_sanitize_label "$detail")" \
+      "$ts" "$epoch" "$scenario" "$event" "$count" "$(vesta_demo_sanitize_label "$detail")" \
       >> "$VESTA_DEMO_EVENT_LOG"
-  fi
-
-  if [[ -n "${VESTA_TEXTFILE_DIR:-}" && -d "${VESTA_TEXTFILE_DIR}" ]]; then
-    local prom_tmp="${VESTA_TEXTFILE_DIR}/vesta_demo_event.prom.$$"
-    local prom_dst="${VESTA_TEXTFILE_DIR}/vesta_demo_event.prom"
-    {
-      printf '# HELP vesta_demo_event Counter of demo lifecycle events for Grafana annotations.\n'
-      printf '# TYPE vesta_demo_event counter\n'
-      local k s e
-      for k in "${!VESTA_DEMO_EVENT_COUNTS[@]}"; do
-        s="${k%%:*}"
-        e="${k#*:}"
-        printf 'vesta_demo_event{scenario="%s",event="%s"} %d\n' \
-          "$(vesta_demo_sanitize_label "$s")" \
-          "$(vesta_demo_sanitize_label "$e")" \
-          "${VESTA_DEMO_EVENT_COUNTS[$k]}"
-      done
-    } > "$prom_tmp" && mv "$prom_tmp" "$prom_dst"
-  fi
-
-  if [[ -n "${VESTA_PUSHGATEWAY_URL:-}" ]] && command -v curl >/dev/null 2>&1; then
-    printf 'vesta_demo_event{scenario="%s",event="%s"} %d\n' \
-      "$esc_scenario" "$esc_event" "$count" \
-      | curl -fsS --max-time 2 --data-binary @- \
-        "${VESTA_PUSHGATEWAY_URL%/}/metrics/job/vesta_demo/scenario/${scenario}" >/dev/null 2>&1 || true
   fi
 
   if [[ -n "${VESTA_GRAFANA_URL:-}" ]] && command -v curl >/dev/null 2>&1; then
@@ -122,7 +141,7 @@ vesta_demo_event() {
     fi
     local payload
     payload="$(printf '{"time":%s000,"tags":["vesta_demo_event","%s","%s"],"text":"%s: %s%s"}' \
-      "$epoch" "$esc_scenario" "$esc_event" "$esc_scenario" "$esc_event" \
+      "$epoch" "$scenario" "$event" "$scenario" "$event" \
       "${detail:+ ($(vesta_demo_sanitize_label "$detail"))}")"
     curl -fsS --max-time 2 -X POST "${auth_args[@]}" \
       -H "Content-Type: application/json" \
@@ -142,4 +161,19 @@ vesta_demo_fail() {
   shift
   printf 'FAIL %s: %s\n' "$scenario" "$*" >&2
   exit 1
+}
+
+VESTA_SIM_HEADER='policy,budget_pct,cold_ms,seed,hit_rate,byte_hit_rate,stall_p50_ms,stall_p95_ms,stall_p99_ms,wasted_prefetch_bytes,throughput_ops,rss_mb'
+
+vesta_demo_sim_headline() {
+  LC_ALL=C awk -F, -v name="$1" -v stall="$3" '
+    NF != 12 || NR != 1 { exit 1 }
+    {
+      for (i = 2; i <= NF; i++)
+        if ($i !~ /^[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$/) exit 1
+      printf "%-10s %s p50/p95/p99 %.3f / %.3f / %.3f ms; aggregate hit rate %.1f%%; wasted prefetch %s B\n",
+             name, stall, $7, $8, $9, 100 * $5, $10
+    }
+    END { if (!NR) exit 1 }
+  ' <<< "$2"
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo-toolwait: S3 tool-wait cache retention quick run skeleton (T258)
+# demo-toolwait: S3 tool-wait cache retention quick run (T258)
 
 set -euo pipefail
 
@@ -13,13 +13,13 @@ SESSIONS=100
 DURATION=10
 BUDGET=25
 COLD_MS=50
-POLICIES="lru gdsf retention"
+POLICIES="lru gdsf retention prefetch"
 OUT_DIR="$VESTA_ROOT/build/tmp/demo-s3"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/demo/toolwait.sh [--check] [--seed N] [--sessions N] [--duration S]
-                                [--budget PCT] [--cold MS] [--policies "lru gdsf retention"]
+                                [--budget PCT] [--cold MS] [--policies "lru gdsf retention prefetch"]
                                 [--out DIR]
 EOF
 }
@@ -49,7 +49,7 @@ if [[ "$CHECK_ONLY" -eq 1 ]]; then
   if sim_bin="$(vesta_demo_find_bin sim_runner 2>/dev/null)"; then
     vesta_demo_log "sim_runner found: $sim_bin"
   else
-    vesta_demo_log "sim_runner not built yet (expected until T206); skeleton check ok"
+    vesta_demo_log "sim_runner is required for a live run"
   fi
   vesta_demo_pass s3 "toolwait.sh --check ok"
   exit 0
@@ -58,10 +58,7 @@ fi
 vesta_demo_require_cmd python3
 [[ -f "$TRACEGEN" ]] || vesta_demo_die "missing trace generator: $TRACEGEN"
 
-SIM_RUNNER="$(vesta_demo_find_bin sim_runner || true)"
-if [[ -z "$SIM_RUNNER" ]]; then
-  vesta_demo_fail s3 "sim_runner binary not found; build target sim_runner (T206) first"
-fi
+SIM_RUNNER="$(vesta_demo_find_bin sim_runner)" || vesta_demo_fail s3 "build sim_runner or set VESTA_BIN_DIR"
 
 mkdir -p "$OUT_DIR"
 TRACE_PATH="$OUT_DIR/s3_seed${SEED}.jsonl"
@@ -72,12 +69,15 @@ TRACE_SHA="$(python3 "$TRACEGEN" --seed "$SEED" --sessions "$SESSIONS" --duratio
 vesta_demo_log "trace sha256=$TRACE_SHA"
 
 RESULTS_CSV="$OUT_DIR/s3_results.csv"
-: > "$RESULTS_CSV"
+printf '%s\n' "$VESTA_SIM_HEADER" > "$RESULTS_CSV"
+printf 'S3 resume stalls with a simulated %s ms cold tier and %s%% cache budget\n' "$COLD_MS" "$BUDGET"
+read -r -a policies <<< "$POLICIES"
+(( ${#policies[@]} > 0 )) || vesta_demo_die "provide at least one policy"
 
-for policy in $POLICIES; do
-  vesta_demo_log "running policy=$policy budget=${BUDGET}% cold=${COLD_MS}ms"
+for policy in "${policies[@]}"; do
   row="$("$SIM_RUNNER" --trace "$TRACE_PATH" --policy "$policy" --budget "$BUDGET" --cold "$COLD_MS" --seed "$SEED")"
-  printf '%s\n' "$row" | tee -a "$RESULTS_CSV"
+  vesta_demo_sim_headline "$policy" "$row" "Resume stall" || vesta_demo_fail s3 "invalid simulator result"
+  printf '%s\n' "$row" >> "$RESULTS_CSV"
 done
 
 vesta_demo_event s3 complete "policies=${POLICIES}"
