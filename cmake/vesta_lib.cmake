@@ -1,0 +1,6 @@
+function(vesta_add_lib name)
+  file(GLOB_RECURSE sources CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/${name}/*.cpp)
+  add_library(vesta_${name} STATIC ${sources})
+  target_include_directories(vesta_${name} PUBLIC ${PROJECT_SOURCE_DIR}/include PRIVATE ${PROJECT_SOURCE_DIR}/src)
+  target_link_libraries(vesta_${name} PRIVATE vesta_warnings)
+endfunction()
