@@ -47,6 +47,11 @@ std::shared_ptr<const Root> Index::publish(std::shared_ptr<const RetryTable> ret
   return published;
 }
 
+void Index::restore(std::shared_ptr<const Root> root) {
+  std::lock_guard lock(mu_);
+  root_ = std::move(root);
+}
+
 void Index::discard() {
   view_.reset();
   touched_.clear();

@@ -38,6 +38,7 @@ INV_4.SyncEioClosesPath T101b
 INV_4.WriteEioClosesPath T101b
 INV_5.AcrossCrashAndSnapshot T155
 INV_5.ConcurrentDuplicates T102
+INV_5.EngineConcurrentDuplicates T105
 INV_5.ExpiryWindow T102
 INV_5.Reuse T102
 INV_5.SameBytesSameResult T102
@@ -98,3 +99,5 @@ UT_SCHEMA.RequestToMutationCommitAndCheckpoint T059
 UT_SCHEMA.RequestToMutationCreateAndDelete T059
 UT_SCHEMA.RequestToMutationRejectsBadInputs T059
 UT_SCHEMA.RequestToMutationSetLifecycle T059
+IT_ENGINE.GetRejectsVersionAndCheckpointTogether T105
+IT_ENGINE.RecoversCommittedStateAfterCrash T105

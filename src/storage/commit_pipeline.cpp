@@ -16,10 +16,11 @@ bool is_wal_name(const std::string& name) {
 }
 
 CommitPipeline::CommitPipeline(fs::Fs& fs, const Options& options, Clock& clock,
-                               wal::SegmentWriter writer, std::shared_ptr<RetryTable> retries)
+                               std::string wal_dir, wal::SegmentWriter writer, std::shared_ptr<RetryTable> retries)
     : fs_(fs),
       options_(options),
       clock_(clock),
+      wal_dir_(std::move(wal_dir)),
       writer_(std::move(writer)),
       retries_(std::move(retries)),
       index_(options.K, retries_) {}
@@ -43,7 +44,24 @@ Result<std::unique_ptr<CommitPipeline>> CommitPipeline::create(fs::Fs& fs, const
     return std::unexpected(writer.error());
   }
   return std::unique_ptr<CommitPipeline>(new CommitPipeline(
-      fs, options, clock, std::move(*writer), std::make_shared<RetryTable>()));
+      fs, options, clock, dir, std::move(*writer), std::make_shared<RetryTable>()));
+}
+
+Result<std::unique_ptr<CommitPipeline>> CommitPipeline::resume(fs::Fs& fs, const Options& options,
+                                                               Clock& clock,
+                                                               RecoveredStore recovered) {
+  const std::string dir = options.dir.empty() ? "." : options.dir;
+  auto writer = wal::SegmentWriter::resume(fs, recovered.active_path, recovered.active_header,
+                                           recovered.active_end, recovered.next_seq);
+  if (!writer) {
+    return std::unexpected(writer.error());
+  }
+  auto retries = std::make_shared<RetryTable>(*recovered.root->retries);
+  auto pipeline = std::unique_ptr<CommitPipeline>(new CommitPipeline(
+      fs, options, clock, dir + "/wal", std::move(*writer), std::move(retries)));
+  pipeline->index_.restore(std::move(recovered.root));
+  pipeline->last_seq_ = recovered.next_seq - 1;
+  return pipeline;
 }
 
 std::shared_ptr<const Root> CommitPipeline::root() const {
@@ -179,10 +197,9 @@ bool CommitPipeline::rotate() {
     fail(status);
     return false;
   }
-  const std::string dir = options_.dir.empty() ? "." : options_.dir;
   wal::SegmentHeader header = writer_.header();
   header.first_seq = writer_.next_seq();
-  auto successor = wal::SegmentWriter::create(fs_, dir, header);
+  auto successor = wal::SegmentWriter::create(fs_, wal_dir_, header);
   if (!successor) {
     fail(successor.error());
     return false;
