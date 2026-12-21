@@ -101,7 +101,15 @@ bool matches_magic(std::span<const std::byte> src, std::span<const char> magic) 
   return true;
 }
 
-bool is_valid_short_record_prefix(std::span<const std::byte> buf, uint32_t max_record) {
+bool matches_u64_prefix(std::span<const std::byte> buf, uint64_t value) {
+  std::array<std::byte, kU64Bytes> field{};
+  put_u64_le(field, 0, value);
+  const size_t count = std::min(buf.size(), field.size());
+  return std::ranges::equal(buf.first(count), std::span(field).first(count));
+}
+
+bool is_valid_short_record_prefix(std::span<const std::byte> buf, uint32_t max_record,
+                                  std::optional<RecordPosition> expected) {
   const std::span<const char> magic(kRecMagic);
   const size_t magic_len = std::min(buf.size(), magic.size());
   for (size_t idx = 0; idx < magic_len; ++idx) {
@@ -126,9 +134,23 @@ bool is_valid_short_record_prefix(std::span<const std::byte> buf, uint32_t max_r
           static_cast<std::byte>((kRecKindMutation >> kBitsPerByte) & kByteMask)) {
     return false;
   }
+  if (max_record < kRecOverhead) {
+    return false;
+  }
   if (buf.size() >= kRecPrefixTotalSize) {
     const uint32_t total_size = get_u32_le(buf, kRecTotalSizeOff);
     if (total_size < kRecOverhead || total_size > max_record) {
+      return false;
+    }
+  } else if (buf.size() > kRecTotalSizeOff) {
+    std::array<std::byte, kU32Bytes> field{};
+    const auto prefix = buf.subspan(kRecTotalSizeOff);
+    std::ranges::copy(prefix, field.begin());
+    uint32_t min_size = get_u32_le(field, 0);
+    if (min_size < kRecOverhead) {
+      min_size += uint32_t{1} << (prefix.size() * kBitsPerByte);
+    }
+    if (min_size > max_record) {
       return false;
     }
   }
@@ -140,6 +162,20 @@ bool is_valid_short_record_prefix(std::span<const std::byte> buf, uint32_t max_r
     if (seq == 0 || seq == std::numeric_limits<uint64_t>::max()) {
       return false;
     }
+  }
+  if (expected) {
+    const auto epoch_prefix = buf.subspan(std::min(buf.size(), kRecEpochOff));
+    const auto seq_prefix = buf.subspan(std::min(buf.size(), kRecSeqOff));
+    if (!matches_u64_prefix(epoch_prefix, expected->epoch) ||
+        !matches_u64_prefix(seq_prefix, expected->seq)) {
+      return false;
+    }
+  }
+  if (buf.size() > kRecCrcOff) {
+    std::array<std::byte, kU32Bytes> crc{};
+    put_u32_le(crc, 0, crc32c(buf.first(kRecCrcOff)));
+    const auto prefix = buf.subspan(kRecCrcOff);
+    return std::ranges::equal(prefix, std::span(crc).first(prefix.size()));
   }
   return true;
 }
@@ -217,10 +253,11 @@ std::vector<std::byte> encode_record(const RecordHeader& header, std::string_vie
   return out;
 }
 
-Decoded decode_record(std::span<const std::byte> buf, bool at_eof, uint32_t max_record) {
+Decoded decode_record(std::span<const std::byte> buf, bool at_eof, uint32_t max_record,
+                      std::optional<RecordPosition> expected) {
   static_cast<void>(at_eof);
   if (buf.size() < kRecHeaderLen) {
-    if (is_valid_short_record_prefix(buf, max_record)) {
+    if (is_valid_short_record_prefix(buf, max_record, expected)) {
       return make_outcome(DecodeOutcome::kNeedMore);
     }
     return make_outcome(DecodeOutcome::kCorrupt);
@@ -241,11 +278,14 @@ Decoded decode_record(std::span<const std::byte> buf, bool at_eof, uint32_t max_
   }
   const uint64_t epoch = get_u64_le(buf, kRecEpochOff);
   const uint64_t seq = get_u64_le(buf, kRecSeqOff);
-  if (epoch == 0 || seq == 0 || seq == std::numeric_limits<uint64_t>::max()) {
+  if (epoch == 0 || seq == 0 || seq == std::numeric_limits<uint64_t>::max() ||
+      (expected && (epoch != expected->epoch || seq != expected->seq))) {
     return make_outcome(DecodeOutcome::kCorrupt);
   }
   if (total_size > buf.size()) {
-    return make_outcome(DecodeOutcome::kNeedMore);
+    auto decoded = make_outcome(DecodeOutcome::kNeedMore);
+    decoded.hdr.total_size = total_size;
+    return decoded;
   }
   const size_t trailer_off = total_size - kTrailerCrcLen;
   if (get_u32_le(buf, trailer_off) != crc32c(buf.subspan(0, trailer_off))) {

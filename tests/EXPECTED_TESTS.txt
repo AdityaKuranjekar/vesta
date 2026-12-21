@@ -31,6 +31,8 @@ INV_3.SegmentCreateOrder T056
 INV_4.DirSyncEio T101b
 INV_4.EnospcClosesPath T101b
 INV_4.NoAppendAfterError T101b
+INV_4.SegmentWriterFencesAfterFailedSync T060
+INV_4.SegmentWriterFencesAfterPartialWriteFailure T060
 INV_4.ShortWriteRetried T101b
 INV_4.SyncEioClosesPath T101b
 INV_4.WriteEioClosesPath T101b
@@ -62,6 +64,9 @@ INV_8.Overflow T052
 INV_8.SizeFieldFlipIsCorrupt T052
 INV_9.CorruptionStops T151
 INV_9.CutEveryOffsetActive T151
+INV_9.MissingRequiredSegmentIsCorruption T060
+INV_9.ReplayRejectsOversizedRecordBeforeReadingBody T060
+INV_9.ShortHeaderMustMatchExpectedRecord T060
 INV_9.SizeFlipMidFileStopsStartup T052
 IT_METRICS.CountersMove T153
 IT_OPS.GetBlobRange T155
@@ -71,6 +76,7 @@ IT_VESTACTL.HealthStatsSnapshot T156
 UT_CRASHFS.RenameWithoutDirSyncReverts T051
 UT_CRASHFS.SeedDeterminism T051
 UT_CRASHFS.SyncedWriteKept T051
+UT_CRASHFS.UnsyncedTruncateCanSurvive T060
 UT_CRASHFS.UnsyncedWriteLost T051
 UT_DELAYEDFS.ErrorsPassThroughWithoutDelay T205
 UT_DELAYEDFS.RealSleeperBlocks T205

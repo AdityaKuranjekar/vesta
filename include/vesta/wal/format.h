@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -41,6 +42,11 @@ struct RecordHeader {
 
 enum class DecodeOutcome : uint8_t { kOk, kNeedMore, kCorrupt };
 
+struct RecordPosition {
+  uint64_t epoch;
+  uint64_t seq;
+};
+
 struct Decoded {
   DecodeOutcome outcome = DecodeOutcome::kCorrupt;
   RecordHeader hdr;
@@ -49,7 +55,8 @@ struct Decoded {
 };
 
 [[nodiscard]] Decoded decode_record(std::span<const std::byte> buf, bool at_eof,
-                                    uint32_t max_record);
+                                    uint32_t max_record,
+                                    std::optional<RecordPosition> expected = std::nullopt);
 [[nodiscard]] uint32_t crc32c(std::span<const std::byte> data);
 
 }  // namespace vesta::wal
