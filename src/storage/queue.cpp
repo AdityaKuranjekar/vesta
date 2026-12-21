@@ -127,12 +127,29 @@ Engine::Engine(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 Engine::~Engine() { shutdown(); }
 
 Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
-  if (options.batch_max_records == 0 || options.queue_max_items == 0 ||
-      options.queue_max_bytes == 0) {
-    return make_error(Code::kInvalidArgument, "batch count and queue limits must be positive");
+  if (auto status = validate_options(options); !status.ok()) {
+    return std::unexpected(status);
   }
   auto engine = std::unique_ptr<Engine>(new Engine(std::make_unique<Impl>(std::move(options))));
-  auto pipeline = CommitPipeline::create(fs, engine->impl_->options, engine->impl_->clock);
+  const auto& opts = engine->impl_->options;
+  const std::string dir = opts.dir.empty() ? "." : opts.dir;
+  auto manifest = Manifest::load(fs, dir);
+  Result<std::unique_ptr<CommitPipeline>> pipeline = nullptr;
+  if (manifest) {
+    RecoveryOptions recovery;
+    recovery.settings = ManifestSettings{opts.K, opts.retry_horizon_R, opts.segment_max_bytes,
+                                         opts.limits.max_record_bytes, opts.blob_inline_threshold};
+    recovery.limits = opts.limits;
+    auto recovered = recover_store(fs, dir, recovery);
+    if (!recovered) {
+      return std::unexpected(recovered.error());
+    }
+    pipeline = CommitPipeline::resume(fs, opts, engine->impl_->clock, std::move(*recovered));
+  } else if (manifest.error().code == Code::kNotFound) {
+    pipeline = CommitPipeline::create(fs, opts, engine->impl_->clock);
+  } else {
+    return std::unexpected(manifest.error());
+  }
   if (!pipeline) {
     return std::unexpected(pipeline.error());
   }

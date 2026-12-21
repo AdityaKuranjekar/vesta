@@ -23,6 +23,7 @@ class Index {
   std::shared_ptr<const Root> publish(std::shared_ptr<const RetryTable> retries,
                                       uint64_t last_seq);
   void discard();
+  void restore(std::shared_ptr<const Root> root);
 
  private:
   uint32_t keep_last_;

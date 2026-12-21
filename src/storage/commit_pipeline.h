@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "index.h"
+#include "recovery.h"
 #include "vesta/storage/engine.h"
 #include "vesta/storage/root.h"
 #include "vesta/wal/segment_writer.h"
@@ -25,6 +26,11 @@ class CommitPipeline {
   [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> create(fs::Fs& fs,
                                                                       const Options& options,
                                                                       Clock& clock);
+
+  [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> resume(fs::Fs& fs,
+                                                                      const Options& options,
+                                                                      Clock& clock,
+                                                                      RecoveredStore recovered);
 
   void run(std::vector<Submission> items);
   [[nodiscard]] bool write_path_open() const { return open_.load(); }
@@ -47,7 +53,7 @@ class CommitPipeline {
     uint64_t seq;
   };
 
-  CommitPipeline(fs::Fs& fs, const Options& options, Clock& clock, wal::SegmentWriter writer,
+  CommitPipeline(fs::Fs& fs, const Options& options, Clock& clock, std::string wal_dir, wal::SegmentWriter writer,
                  std::shared_ptr<RetryTable> retries);
 
   [[nodiscard]] bool stage(Submission& item);
@@ -59,6 +65,7 @@ class CommitPipeline {
   fs::Fs& fs_;
   const Options& options_;
   Clock& clock_;
+  std::string wal_dir_;
   wal::SegmentWriter writer_;
   std::shared_ptr<RetryTable> retries_;
   Index index_;
