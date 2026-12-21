@@ -174,6 +174,8 @@ All components run locally on WSL2 Ubuntu (`ext4`) with zero cloud or paid API s
 
 ## 7. Results Ledger
 
+<!-- PNG pending (7b): assets/readme/bench-*.png, same figures as README.md "Benchmarks" -->
+
 Values in the block below are populated by scripts from `benchmarks/results/<sha>/`. No numbers are hand-entered or estimated.
 
 <!-- VESTA_STORY_RESULTS:START -->

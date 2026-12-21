@@ -1,18 +1,19 @@
+![Vesta: crash-safe versioned state for AI agents](assets/readme/hero.png)
+
 # Vesta
+
+**A confirmed write is never lost; an unconfirmed write is never silently doubled.**
 
 [![CI](https://github.com/AdityaKuranjekar/vesta/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKuranjekar/vesta/actions/workflows/ci.yml)
 [![Nightly](https://github.com/AdityaKuranjekar/vesta/actions/workflows/nightly.yml/badge.svg)](https://github.com/AdityaKuranjekar/vesta/actions/workflows/nightly.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C.svg)](CMakeLists.txt)
 
-A C++23 crash-safe state engine for AI agent workflows: single-writer group-commit WAL, content-addressed blobs, deterministic crash recovery, and tenant-bounded lifecycle-aware caching.
-
-![Vesta OS-crash durability demo (pending recording)](assets/hero.gif)
-
-*Hero demo ([`demos/hero.tape`](demos/hero.tape)): commits acknowledged state through `vestad`, drops unsynced page-cache writes under LazyFS, restarts, and verifies zero confirmed writes lost. Render with `bash scripts/demo/record_all.sh` to generate `assets/hero.gif`.*
+Vesta is a C++23 crash-safe state engine for AI agent workflows: single-writer group-commit WAL, content-addressed blobs, deterministic crash recovery, and tenant-bounded lifecycle-aware caching. Demo recording script: [`demos/hero.tape`](demos/hero.tape), rendered by `bash scripts/demo/record_all.sh`.
 
 ---
 
-## The Problem
+## Why
 
 An AI agent calls an external tool—charging a card, sending an email, or mutating a ticket. The tool finishes. Then the agent process or host crashes before the result is recorded. When the next worker starts, it has no durable record of whether the tool ran: it either drops the completed step or invokes the tool a second time and doubles the side effect.
 
@@ -20,7 +21,7 @@ A second problem shows up when hundreds of agents pause simultaneously waiting o
 
 ---
 
-## The Promise
+## What It Guarantees
 
 **A confirmed write is never lost, and an unconfirmed write is never silently doubled.**
 
@@ -37,9 +38,39 @@ Vesta records versioned session state and immutable payloads under explicit comp
 
 ---
 
-## Architecture
+## Quickstart
+
+Docker, two commands (compose file: [`compose.yaml`](compose.yaml)):
+
+```bash
+docker compose up -d --build
+bash scripts/demo/crash_commit.sh
+```
+
+Native build, then `vestad --init` to create the data directory and `vestad` to serve it. [`docker/vestad.conf`](docker/vestad.conf) lists every config key; the tenant token file format is shown in [`docker/tenants.example`](docker/tenants.example):
+
+```bash
+cmake --preset release && cmake --build --preset release
+./build/release/vestad --init --config vestad.conf
+./build/release/vestad --config vestad.conf
+```
+
+Python SDK, session version v1 to v2 to v3 ([`sdk/python/examples/quickstart.py`](sdk/python/examples/quickstart.py)): `create` returns v1, `commit` with a checkpoint moves it to v2, `set_lifecycle` moves it to v3, and `get` reads the bound checkpoint back.
+
+```bash
+PYTHONPATH=sdk/python VESTA_PORT=<listen port> VESTA_TENANT=demo VESTA_TOKEN=vesta-dev-token-demo \
+  python3 sdk/python/examples/quickstart.py
+```
+
+Full scenario suite (S1 to S6): `bash scripts/demo/all.sh`.
+
+---
+
+## How It Works
 
 ![Process view: thread ownership and the durability path](assets/readme/system.png)
+
+![Write lifecycle: the linearization point is after fdatasync](assets/readme/write-lifecycle.png)
 
 ### The fsync-Before-Publish Path
 
@@ -50,13 +81,40 @@ Vesta records versioned session state and immutable payloads under explicit comp
 5. **Atomic publication (linearization point).** Only after `fdatasync` returns success does the writer swap the immutable published root under a short publication lock and post success replies back to Asio. On any I/O or sync failure, the write path closes permanently, admitted requests receive `OUTCOME_UNKNOWN`, and no further appends occur.
 6. **Pinned reads and snapshots.** Read workers pin the current published generation under the publication lock, release the lock, and serve inline state or cached/disk blobs. The snapshot worker pins a metadata root at a WAL segment cut `S`, writes `VESTASNP` atomically, and lets the writer unlink sealed segments covered by `S`.
 
+### One Write, Step by Step
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant N as Connection
+    participant Q as Engine queue
+    participant W as CommitPipeline writer
+    participant S as SegmentWriter
+    participant I as Index
+    C->>N: frame (JSON mutation)
+    N->>Q: Engine::submit
+    Q->>W: CommitPipeline::run (batch)
+    W->>W: stage: retry check, apply, encode
+    W->>S: append
+    W->>S: sync (one fdatasync per batch)
+    alt sync fails (EIO)
+        S-->>W: error status
+        W->>W: fail: close write path
+        W-->>C: Code::kOutcomeUnknown
+    else sync succeeds
+        W->>I: Index::publish
+        W-->>N: done(result)
+        N-->>C: ACK
+    end
+```
+
 ![Group commit timeline with crash points](assets/readme/group-commit.png)
 
 ![WAL segment header and VREC record byte layout](assets/readme/wal-format.png)
 
 ---
 
-## How It Is Proven
+## How We Prove It
 
 Killing a server with `kill -9` leaves the OS page cache intact, so tests pass even if every `fsync` is deleted. Vesta proves durability and recovery through four independent layers:
 
@@ -64,6 +122,21 @@ Killing a server with `kill -9` leaves the OS page cache intact, so tests pass e
 - **LazyFS on WSL2 `ext4` + negative control (`VESTA_TEST_OMIT_SYNC=1`):** Nightly and release runs mount the data directory on FUSE-backed LazyFS to drop unsynced Linux page-cache writes on real POSIX syscalls. Before trusting any pass, a negative-control build compiled with `-DVESTA_TEST_OMIT_SYNC=ON` omits the batch `fdatasync` and verifies that `INV-1` fails.
 - **libFuzzer targets:** `wal_fuzz`, `frame_fuzz`, and `json_fuzz` fuzz the binary WAL codec, TCP framing, and strict JSON parser under ASan/UBSan (`scripts/fuzz/run_all.sh`).
 - **Sanitizers, static analysis, and syscall guard:** Every change builds and tests under GCC 14 Debug, Clang 19 ASan+UBSan, and Clang 19 TSan, gated by `clang-tidy`, `scripts/lint/vesta_lint.py`, and [`scripts/verify/syscall_guard.sh`](scripts/verify/syscall_guard.sh) (which fails the build if raw `fsync`, `fdatasync`, `rename`, `unlink`, or `pwrite` appears outside `src/fs/posix_fs.cpp`).
+
+### Recovery Decision Path
+
+```mermaid
+stateDiagram-v2
+    [*] --> LoadSnapshot: recover_store
+    LoadSnapshot --> Refuse: snapshot invalid (kCorruption)
+    LoadSnapshot --> Replay: snapshot loaded or absent
+    Replay --> TornTail: wal::for_each_record reports torn_tail
+    Replay --> Refuse: other decode error (kCorruption)
+    Replay --> Serve: all segments replayed
+    TornTail --> Serve: truncate active segment at truncate_at
+    Refuse --> [*]: startup stops
+    Serve --> [*]: vestad accepts clients
+```
 
 ![Recovery state machine](assets/readme/recovery.png)
 
@@ -94,35 +167,48 @@ Every invariant is registered verbatim as a CTest target (see [`docs/invariants.
 
 ---
 
-## Run It in 2 Commands
+## Benchmarks
 
-Start Vesta in Docker on native Linux `ext4` and run the crash-commit drill:
+<!-- PNG pending (7b): assets/readme/bench-throughput-latency.png, bench-recovery.png, bench-cache-hit-rate.png, generated by scripts/bench/plot.py from benchmarks/results/<sha>/ -->
 
-```bash
-docker compose up -d --build
-bash scripts/demo/crash_commit.sh
-```
+All numbers below are populated automatically by [`scripts/docs/fill_readme.py`](scripts/docs/fill_readme.py) from committed run artifacts under `benchmarks/results/<sha>/` (`summary.md`, `machine.txt`, and `lazyfs/summary.json`). No hand-typed numbers are permitted.
 
-Add `--profile monitoring` to launch Prometheus and the 8-panel Grafana dashboard at `http://127.0.0.1:3000/d/vesta-overview`:
+<!-- VESTA_RESULTS:START -->
+*Generated by `scripts/docs/fill_readme.py` from `benchmarks/results/c50b6a3` (commit `c50b6a3`).*
 
-```bash
-docker compose --profile monitoring up -d --build
-```
+### Crash Durability
 
-### Build & Verify Locally with CMake Presets
+| Suite | Scope / Seeds | Confirmed Writes Lost | Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | Median Recovery | Artifact |
+|---|---|---:|---|---:|---|
+| CrashFs (`INV-1`) | pending | pending | pending | pending | pending |
+| LazyFS on WSL2 `ext4` | 20 | 0 | caught | 107.5 | `benchmarks/results/c50b6a3/lazyfs/summary.json` |
 
-Vesta ships five `CMakePresets.json` presets (`debug`, `release`, `asan`, `tsan`, `fuzz`):
+### Commit Throughput
 
-```bash
-cmake --preset asan && cmake --build --preset asan
-ctest --preset asan --output-on-failure
-```
+| Benchmark (`bench_commit`) | Batch Size | Throughput (records/s) | Syncs / Batch | Commit p50 | Commit p99 |
+|---|---:|---:|---:|---:|---:|
+| Group-commit WAL (`fdatasync`) | pending | pending | pending | pending | pending |
 
-Run the full scenario suite (S1–S6: crash commit, torn tail vs. corruption, ambiguous tool reconciliation, idempotent retry, and quick S3/S4 cache runs):
+### S3 / S4 1,000-Agent Cache Study (Cold Tier: Simulated via `DelayedFs`)
 
-```bash
-bash scripts/demo/all.sh
-```
+*Note: Server, WAL, blobs, and cache arenas run real `vestad` code; the slow cold storage tier is **simulated** via `DelayedFs`, and agent lifecycles come from seeded synthetic traces (`scripts/bench/tracegen.py`). All grid cells—including losing cells—are preserved verbatim.*
+
+| Policy | Budget % | Cold ms (Simulated) | Hit Rate | Byte Hit | Stall p50 ms | Stall p95 ms | Stall p99 ms | Wasted Prefetch B | Throughput ops/s | RSS MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `lru` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `gdsf` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `arc` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `retention` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `prefetch` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+
+*Hardware & provenance: see `benchmarks/results/c50b6a3/machine.txt` and `benchmarks/results/c50b6a3/raw.csv`.*
+<!-- VESTA_RESULTS:END -->
+
+---
+
+## Observability
+
+`vestad` serves Prometheus text metrics and a health check on its management port. `docker compose --profile monitoring up -d --build` starts Prometheus and the Grafana dashboard `vesta-overview` ([`monitoring/grafana/dashboards/vesta-overview.json`](monitoring/grafana/dashboards/vesta-overview.json)). Metric names, labels and alert rules are documented in [`monitoring/README.md`](monitoring/README.md) and [`docs/wiki/metrics.md`](docs/wiki/metrics.md).
 
 ---
 
@@ -146,40 +232,24 @@ bash scripts/demo/all.sh
 
 ---
 
-## Results
+## Project Layout
 
-All numbers below are populated automatically by [`scripts/docs/fill_readme.py`](scripts/docs/fill_readme.py) from committed run artifacts under `benchmarks/results/<sha>/` (`summary.md`, `machine.txt`, and `lazyfs/summary.json`). No hand-typed numbers are permitted.
+| Path | Contents |
+|---|---|
+| `include/vesta/`, `src/` | Engine: filesystem layer, WAL, storage, session apply, network, cache |
+| `apps/vestad`, `apps/vestactl` | Server binary and operator CLI |
+| `sdk/python/` | Stdlib-only Python client and examples |
+| `tests/` | Unit, crash (`INV-*`), integration, fuzz and replication tests |
+| `benchmarks/`, `scripts/bench/` | Benchmark binaries, workload generator, runner, plotting |
+| `scripts/crash`, `scripts/verify`, `scripts/fuzz` | LazyFS harness, negative control and syscall guard, fuzz drivers |
+| `monitoring/`, `docker/`, `compose.yaml` | Prometheus, Grafana, container stack |
+| `docs/` | Spec, ADRs, invariants, generated wiki, [`STORY.md`](docs/STORY.md) |
 
-<!-- VESTA_RESULTS:START -->
-*Status: pending benchmark and crash-suite artifacts (`benchmarks/results/<sha>/`). Run `scripts/bench/run.sh --grid`, `scripts/crash/lazyfs_run.sh`, and `python3 scripts/docs/fill_readme.py` to populate this section.*
+---
 
-### Crash Durability
+## Roadmap
 
-| Suite | Scope / Seeds | Confirmed Writes Lost | Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | Median Recovery | Artifact |
-|---|---|---:|---|---:|---|
-| CrashFs (`INV-1`) | pending | pending | pending | pending | pending |
-| LazyFS on WSL2 `ext4` | pending | pending | pending | pending | pending |
-
-### Commit Throughput
-
-| Benchmark (`bench_commit`) | Batch Size | Throughput (records/s) | Syncs / Batch | Commit p50 | Commit p99 |
-|---|---:|---:|---:|---:|---:|
-| Group-commit WAL (`fdatasync`) | pending | pending | pending | pending | pending |
-
-### S3 / S4 1,000-Agent Cache Study (Cold Tier: Simulated via `DelayedFs`)
-
-*Note: Server, WAL, blobs, and cache arenas run real `vestad` code; the slow cold storage tier is **simulated** via `DelayedFs`, and agent lifecycles come from seeded synthetic traces (`scripts/bench/tracegen.py`). All grid cells—including losing cells—are preserved verbatim once generated.*
-
-| Policy | Budget % | Cold ms (Simulated) | Hit Rate | Byte Hit | Stall p50 ms | Stall p95 ms | Stall p99 ms | Wasted Prefetch B | Throughput ops/s | RSS MiB |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `lru` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
-| `gdsf` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
-| `arc` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
-| `retention` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
-| `prefetch` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
-
-*Hardware & provenance: pending `benchmarks/results/<sha>/machine.txt` and `benchmarks/results/<sha>/raw.csv`.*
-<!-- VESTA_RESULTS:END -->
+v1.1 adds one primary and one follower with ordered durable replication and manual fenced promotion (`INV-13` to `INV-15`, [ADR-010](docs/adr/ADR-010.md), [ADR-011](docs/adr/ADR-011.md)). Automatic failover and consensus are out of scope.
 
 ---
 
@@ -220,6 +290,12 @@ Further context lives in the engineering narrative ([`docs/STORY.md`](docs/STORY
 ## How This Was Built
 
 Vesta was designed and owned by Aditya Kuranjekar as a systems-engineering build executed with a multi-agent workflow (see [ADR-014](docs/adr/ADR-014.md)). Public interfaces (`include/vesta/**`), binary wire/WAL fixtures (`tests/fixtures/`), and the specification (`docs/spec.md`) were frozen up front; coding agents implemented isolated worktree tasks against those contracts and executable invariants (`INV-1`–`INV-16`). Every merge was gated by sanitizers (ASan/UBSan/TSan), `clang-tidy`, `vesta_lint.py`, `syscall_guard.sh`, and cross-family diff review on core persistence code (`src/fs`, `src/wal`, `src/storage`). The owner designed the architecture and invariants, reviewed every core storage change, and maintains full walkthrough ownership of the codebase.
+
+---
+
+## Contributing
+
+Run `cmake --preset asan && cmake --build --preset asan && ctest --preset asan` and `python3 scripts/lint/vesta_lint.py` before opening a pull request. Code style and task rules are in [`AGENTS.md`](AGENTS.md).
 
 ---
 
