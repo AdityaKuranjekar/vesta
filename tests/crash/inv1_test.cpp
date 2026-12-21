@@ -134,7 +134,7 @@ TEST(INV_1, GroupCommitOneSyncPerBatch) {
 TEST(INV_1, CrashAtEveryBoundary) {
   uint64_t failures = 0;
   std::string first;
-  for (uint64_t seed = 1; seed <= 6; ++seed) {
+  for (uint64_t seed = 1; seed <= 200; ++seed) {
     sweep_cuts(seed, seed % 2 == 0 ? 64ULL << 20 : 700, failures, first);
   }
   EXPECT_EQ(failures, 0U) << first;
