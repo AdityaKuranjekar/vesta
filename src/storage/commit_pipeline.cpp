@@ -207,6 +207,13 @@ std::shared_ptr<const Root> CommitPipeline::root() const {
   return index_.root();
 }
 
+Result<std::string> CommitPipeline::read_blob(const std::string& tenant,
+                                              const std::array<std::byte, 32>& digest,
+                                              uint64_t length) {
+  if (!blob_) return make_error(Code::kUnavailable, "blob store not open");
+  return blob_->store.read(tenant, digest, length);
+}
+
 void CommitPipeline::run(std::vector<Submission> items) {
   std::lock_guard lock(run_mu_);
   const int64_t started = clock_.steady_us();

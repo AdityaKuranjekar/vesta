@@ -225,4 +225,56 @@ Result<session::BlobRef> BlobStore::stage(uint64_t commit, const std::string& te
   return ref;
 }
 
+
+Result<std::string> BlobStore::read(const std::string& tenant,
+                                    const std::array<std::byte, 32>& digest, uint64_t length) {
+  uint64_t token = 0;
+  uint64_t id = 0;
+  {
+    std::lock_guard lock(gate_);
+    const auto found = std::ranges::find(manifest_.tenant_dirs, tenant);
+    if (found == manifest_.tenant_dirs.end()) {
+      return make_error(Code::kCorruption, "blob tenant directory missing");
+    }
+    id = static_cast<uint64_t>(found - manifest_.tenant_dirs.begin());
+    token = ++next_token_;
+    pins_.emplace(token, References{Identity{tenant, digest}});
+  }
+  struct Unpin {
+    BlobStore& store;
+    uint64_t token;
+    ~Unpin() { store.unpin(token); }
+  } unpin{*this, token};
+
+  const auto name = hex(digest);
+  const auto path = dir_ + "/blobs/" + std::to_string(id) + "/" + name.substr(0, 2) + "/" + name;
+  auto exists = fs_.exists(path);
+  if (!exists) return std::unexpected(exists.error());
+  if (!*exists) return make_error(Code::kCorruption, "blob missing");
+  auto file = fs_.open(path, fs::OpenMode::kRead);
+  if (!file) return std::unexpected(file.error());
+  auto size = (*file)->size();
+  if (!size) return std::unexpected(size.error());
+  if (*size != length) return make_error(Code::kCorruption, "blob length mismatch");
+
+  std::string out(length, '\0');
+  uint64_t done = 0;
+  while (done < length) {
+    auto n = (*file)->read_at(done, std::as_writable_bytes(std::span(out).subspan(done)));
+    if (!n) return std::unexpected(n.error());
+    if (*n == 0) return make_error(Code::kCorruption, "blob truncated");
+    done += *n;
+  }
+
+  std::array<std::byte, 32> actual{};
+  size_t digest_size = 0;
+  if (EVP_Q_digest(nullptr, "SHA256", nullptr, out.data(), out.size(),
+                   reinterpret_cast<unsigned char*>(actual.data()), &digest_size) != 1 ||
+      digest_size != actual.size()) {
+    return make_error(Code::kIoError, "SHA-256 failed");
+  }
+  if (actual != digest) return make_error(Code::kCorruption, "blob hash mismatch");
+  return out;
+}
+
 }

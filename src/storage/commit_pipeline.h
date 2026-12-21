@@ -41,6 +41,9 @@ class CommitPipeline {
   [[nodiscard]] Status snapshot();
   [[nodiscard]] bool write_path_open() const { return open_.load(); }
   [[nodiscard]] std::shared_ptr<const Root> root() const;
+  [[nodiscard]] Result<std::string> read_blob(const std::string& tenant,
+                                              const std::array<std::byte, 32>& digest,
+                                              uint64_t length);
 
  private:
   struct BlobState;
