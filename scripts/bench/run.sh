@@ -23,6 +23,10 @@ EOF
 
 calc_parallelism() {
   local free_gb jobs
+  if [[ -n "${VESTA_BENCH_JOBS:-}" ]]; then
+    echo "$VESTA_BENCH_JOBS"
+    return 0
+  fi
   free_gb="$(free -g 2>/dev/null | awk '/^Mem:/{print $7}')"
   free_gb="${free_gb:-3}"
   jobs=$(( free_gb / 3 ))
@@ -62,6 +66,25 @@ find_sim_runner() {
     fi
   done
   return 1
+}
+
+cell_done() {
+  [[ -f "$1" ]] && awk -F, 'END { exit !(NR == 1 && NF == 12) }' "$1"
+}
+
+run_cell() {
+  local sim="$1" tprefix="$2" dir="$3" pol="$4" bud="$5" cold="$6" seed="$7"
+  local out="$dir/${pol}_${bud}_${cold}_${seed}.csv" rc=0
+  if cell_done "$out"; then
+    return 0
+  fi
+  "$sim" --trace "${tprefix}_s${seed}.jsonl" --policy "$pol" --budget "$bud" --cold "$cold" --seed "$seed" \
+    >"$out.part" || rc=$?
+  if (( rc != 0 )); then
+    echo "run.sh: FAIL cell ${pol}_${bud}_${cold}_${seed} in ${dir##*/} phase (exit $rc)" >&2
+    return "$rc"
+  fi
+  mv "$out.part" "$out"
 }
 
 emit_grid_cells() {
@@ -373,20 +396,12 @@ run_benchmark() {
   local jobs
   jobs="$(calc_parallelism)"
 
-  xargs -P "$jobs" -n 4 bash -c '
-    sim="$1"; tprefix="$2"; hdir="$3"; pol="$4"; bud="$5"; cold="$6"; seed="$7"
-    "$sim" --trace "${tprefix}_s${seed}.jsonl" --policy "$pol" --budget "$bud" --cold "$cold" --seed "$seed" \
-      > "${hdir}/${pol}_${bud}_${cold}_${seed}.csv"
-  ' _ "$sim_bin" "$trace_prefix" "$hit_dir" <"$cells_file"
+  export -f cell_done run_cell
+  xargs -P "$jobs" -n 4 bash -c 'run_cell "$@"' _ "$sim_bin" "$trace_prefix" "$hit_dir" <"$cells_file"
 
   while read -r pol bud cold seed; do
-    run_pinned "$sim_bin" \
-      --trace "${trace_prefix}_s${seed}.jsonl" \
-      --policy "$pol" \
-      --budget "$bud" \
-      --cold "$cold" \
-      --seed "$seed" \
-      > "$perf_dir/${pol}_${bud}_${cold}_${seed}.csv"
+    run_pinned bash -c 'run_cell "$@"' _ \
+      "$sim_bin" "$trace_prefix" "$perf_dir" "$pol" "$bud" "$cold" "$seed"
   done <"$cells_file"
 
   merge_phase_outputs "$hit_dir" "$perf_dir" "$cells_file" "$out_dir/raw.csv"

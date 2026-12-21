@@ -108,15 +108,15 @@ for condition in baseline noisy; do
   if [[ "$condition" == noisy ]]; then
     trace="$NOISY_TRACE"
   fi
-  row="$("$SIM_RUNNER" --trace "$trace" --policy "$POLICY" --budget "$BUDGET" --cold "$COLD_MS" --seed "$SEED")"
+  row="$("$SIM_RUNNER" --trace "$trace" --policy "$POLICY" --budget "$BUDGET" --cold "$COLD_MS" --seed "$SEED" --tenant tenant-a)"
   vesta_demo_sim_headline "$condition" "$row" "Tenant-a resume stall" || vesta_demo_fail s4 "invalid simulator result"
   printf '%s,%s\n' "$condition" "$row" >> "$RESULTS_CSV"
 done
 
-if ! awk -F, 'NR == 2 { p50=$8; p95=$9; p99=$10 }
-              NR == 3 { exit !($8 == p50 && $9 == p95 && $10 == p99) }' "$RESULTS_CSV"; then
-  vesta_demo_fail s4 "tenant-a resume percentiles changed under tenant-b pressure"
+if ! awk -F, 'NR == 2 { hit=$6; bytes=$7; p50=$8; p95=$9; p99=$10 }
+              NR == 3 { exit !($6 == hit && $7 == bytes && $8 == p50 && $9 == p95 && $10 == p99) }' "$RESULTS_CSV"; then
+  vesta_demo_fail s4 "tenant-a hit rate or resume percentiles changed under tenant-b pressure"
 fi
 
 vesta_demo_event s4 complete "policy=${POLICY}"
-vesta_demo_pass s4 "tenant-a resume percentiles unchanged (${RESULTS_CSV})"
+vesta_demo_pass s4 "tenant-a hit rate and resume percentiles unchanged (${RESULTS_CSV})"
