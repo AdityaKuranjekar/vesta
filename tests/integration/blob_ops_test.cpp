@@ -1,6 +1,7 @@
 // blob_ops_test: GET_BLOB range, pinned version, hash verification and missing-blob errors
 #include <gtest/gtest.h>
 
+#include "net/gateway.h"
 #include "support/commit_harness.h"
 #include "vesta/storage/manifest.h"
 
@@ -49,6 +50,24 @@ struct Fixture {
   }
 };
 
+class RecordingPolicy final : public cache::CachePolicy {
+ public:
+  explicit RecordingPolicy(std::vector<cache::Hint>& hints) : hints_(hints) {}
+
+  void on_insert(const cache::Key&, uint64_t, double) override {}
+  void on_hit(const cache::Key&) override {}
+  void on_hint(const std::string&, const std::string&, cache::Hint hint, int64_t) override {
+    hints_.push_back(hint);
+  }
+  std::optional<cache::Key> victim(const std::string&, int64_t) override {
+    return std::nullopt;
+  }
+  void on_erase(const cache::Key&) override {}
+
+ private:
+  std::vector<cache::Hint>& hints_;
+};
+
 TEST(IT_OPS, GetBlobRange) {
   Fixture f;
   auto& e = *f.engine;
@@ -69,6 +88,64 @@ TEST(IT_OPS, GetBlobRange) {
   EXPECT_EQ(e.get_blob("t", "a", 9, "k", 0, 0, 1).error().code, Code::kNotFound);
   EXPECT_EQ(e.get_blob("t", "missing", 2, "k", 0, 0, 1).error().code, Code::kNotFound);
   EXPECT_EQ(e.get_blob("other", "a", 2, "k", 0, 0, 1).error().code, Code::kNotFound);
+
+  cache::CacheConfig quotas;
+  quotas.per_tenant_quota = {{"t", 1U << 20}, {"other", 1U << 20}};
+  std::vector<cache::Hint> hints;
+  cache::Cache cache(quotas, [&] { return std::make_unique<RecordingPolicy>(hints); }, {}, {},
+                     f.clock);
+  net::Config config;
+  config.wire.hint_ttl_ms = 100;
+  const auto dispatch = net::engine_dispatch(e, &cache, config);
+  const auto read = [&](std::string tenant, uint64_t offset, uint64_t length) {
+    const auto raw =
+        R"({"op":"GET_BLOB","session_id":"a","version":"2","key":"k","item_index":"0","offset":")" +
+        std::to_string(offset) + R"(","length":")" + std::to_string(length) + R"("})";
+    const auto request = net::parse_strict(raw, {});
+    EXPECT_TRUE(request);
+    std::string response;
+    dispatch(net::Op::kGetBlob, *request, tenant, raw,
+             [&](std::string reply) { response = std::move(reply); });
+    return response;
+  };
+  EXPECT_EQ(read("t", 0, 10), net::encode_blob_slice(f.big.substr(0, 10)));
+  EXPECT_EQ(read("t", 500, 100), net::encode_blob_slice(f.big.substr(500, 100)));
+  EXPECT_EQ(read("other", 0, 10), net::encode_error(make_status(Code::kNotFound)));
+  EXPECT_EQ(read("t", f.big.size() - 1, 2), net::encode_error(make_status(Code::kInvalidArgument)));
+  EXPECT_EQ(cache.stats("t").misses, 1U);
+  EXPECT_EQ(cache.stats("t").hits, 1U);
+  EXPECT_EQ(cache.stats("other").misses, 0U);
+
+  const auto submit_lifecycle = [&](std::string expected, char operation_id, std::string& reply) {
+    const auto raw =
+        R"({"op":"SET_LIFECYCLE","session_id":"a","expected_version":")" + expected +
+        R"(","operation_id":")" + std::string(32, operation_id) + R"(","lifecycle":"WAITING_TOOL"})";
+    const auto request = net::parse_strict(raw, {});
+    ASSERT_TRUE(request);
+    dispatch(net::Op::kSetLifecycle, *request, "t", raw,
+             [&](std::string result) { reply = std::move(result); });
+  };
+  std::string reply;
+  submit_lifecycle("2", 'a', reply);
+  ASSERT_TRUE(e.step_batch());
+  EXPECT_NE(reply.find("VERSION_CONFLICT"), std::string::npos);
+  EXPECT_TRUE(hints.empty());
+
+  reply.clear();
+  submit_lifecycle("3", 'b', reply);
+  EXPECT_TRUE(reply.empty());
+  EXPECT_TRUE(hints.empty());
+  ASSERT_TRUE(e.step_batch());
+  EXPECT_NE(reply.find(R"("status":"OK")"), std::string::npos);
+  ASSERT_EQ(hints.size(), 1U);
+  EXPECT_EQ(hints.back().lifecycle, session::Lifecycle::kWaitingTool);
+  EXPECT_EQ(hints.back().version, 4U);
+  EXPECT_EQ(hints.back().resume_at_ms, f.clock.now_ms() + 100);
+
+  EXPECT_EQ(read("t", 500, 100), net::encode_blob_slice(f.big.substr(500, 100)));
+  ASSERT_TRUE(run(e, test::make_mutation(Kind::kDelete, "a", 4, 4)));
+  EXPECT_EQ(read("t", 0, 10), net::encode_error(make_status(Code::kNotFound)));
+  EXPECT_EQ(cache.stats("t").hits, 2U);
 }
 
 TEST(IT_OPS, GetBlobVerifiesHashOnRead) {

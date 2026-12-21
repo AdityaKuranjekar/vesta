@@ -30,6 +30,7 @@ class Retention final : public CachePolicy {
     bool bonus = false;
     bool seen = false;
     uint64_t max_version = 0;
+    std::optional<uint64_t> hinted_version;
     std::set<Key> keys;
   };
 
@@ -89,7 +90,12 @@ class Retention final : public CachePolicy {
   void on_hint(const std::string& tenant, const std::string& session, Hint hint,
                int64_t now) override {
     auto& state = tenants_[tenant];
+    if (hint.version && hint.lifecycle == Lifecycle::kIdle && !state.sessions.contains(session)) {
+      return;
+    }
     auto& entry = state.sessions[session];
+    if (hint.version && entry.hinted_version && *hint.version <= *entry.hinted_version) return;
+    entry.hinted_version = hint.version;
     const bool was_waiting = entry.lifecycle == Lifecycle::kWaitingTool;
     entry.lifecycle = hint.lifecycle;
     if (hint.lifecycle == Lifecycle::kWaitingTool) {
@@ -135,7 +141,10 @@ class Retention final : public CachePolicy {
 
  private:
   double factor(const Session& session, uint64_t version) const {
-    if (session.seen && version < session.max_version) return 1.0;
+    if (session.hinted_version ? version != *session.hinted_version
+                               : session.seen && version < session.max_version) {
+      return 1.0;
+    }
     switch (session.lifecycle) {
       case Lifecycle::kRunning:
         return params_.mult_running;
@@ -173,7 +182,7 @@ class Retention final : public CachePolicy {
   uint64_t latest_bytes(const Tenant& tenant, const Session& session) const {
     uint64_t bytes = 0;
     for (const auto& key : session.keys) {
-      if (key.version != session.max_version) continue;
+      if (key.version != session.hinted_version.value_or(session.max_version)) continue;
       const auto found = tenant.entries.find(key);
       if (found != tenant.entries.end()) bytes += found->second.charged;
     }

@@ -15,6 +15,11 @@ using Dispatch =
 std::string wire_error(Status status, bool admitted = false);
 bool authenticate(const Config& config, const JsonValue& request);
 std::string encode_auth(const Config& config);
+std::string dispatch_blob(storage::Engine& engine, cache::Cache* cache,
+                          const session::Limits& limits, const JsonValue& request,
+                          const std::string& tenant);
+void dispatch_hint(storage::Engine& engine, cache::Cache& cache, const std::string& tenant,
+                   const std::string& session_id, uint64_t version, uint32_t ttl_ms);
 Dispatch engine_dispatch(storage::Engine& engine, cache::Cache* cache, const Config& config);
 
 class Gateway {

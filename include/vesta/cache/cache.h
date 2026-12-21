@@ -27,6 +27,7 @@ struct Key {
 struct Hint {
   session::Lifecycle lifecycle = session::Lifecycle::kIdle;
   std::optional<int64_t> resume_at_ms;
+  std::optional<uint64_t> version = std::nullopt;
 };
 
 struct CostModel {
@@ -90,6 +91,8 @@ class Cache {
   Cache& operator=(const Cache&) = delete;
 
   [[nodiscard]] Result<std::shared_ptr<const std::string>> get(const Key& key);
+  [[nodiscard]] Result<std::shared_ptr<const std::string>> get(const Key& key,
+                                                               const Loader& loader);
   void hint(const std::string& tenant, const std::string& session, Hint hint);
   [[nodiscard]] CacheStats stats(const std::string& tenant) const;
 
@@ -114,4 +117,4 @@ class Prefetcher {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace vesta::cache
+}
