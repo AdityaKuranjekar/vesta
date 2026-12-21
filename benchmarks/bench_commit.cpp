@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -167,9 +168,15 @@ void BM_Commit(benchmark::State& state) try {
   uint64_t version = 0;
   submit_batch(**engine, records, version++, op_id, batch);
   const auto& batches = metrics.histogram("vesta_fsync_batch_records");
+  const auto& latency = metrics.histogram("vesta_commit_latency_seconds");
   const auto initial_batches = batches.count();
   const auto initial_records = batches.sum();
+  const auto initial_latency_count = latency.count();
+  const auto initial_latency_sum = latency.sum();
   const auto initial_syncs = fs.wal_syncs;
+  const char* histogram_out = std::getenv("VESTA_COMMIT_HISTOGRAM_OUT");
+  const bool export_histogram = histogram_out != nullptr && histogram_out[0] != '\0';
+  const std::string before_prometheus = export_histogram ? metrics.render_prometheus() : std::string{};
 
   for (auto iteration : state) {
     (void)iteration;
@@ -178,11 +185,32 @@ void BM_Commit(benchmark::State& state) try {
 
   const auto committed = batches.sum() - initial_records;
   const auto batch_count = batches.count() - initial_batches;
+  const auto latency_count = latency.count() - initial_latency_count;
+  const auto latency_sum_us = latency.sum() - initial_latency_sum;
   const auto syncs = fs.wal_syncs - initial_syncs;
   if (committed != static_cast<uint64_t>(state.iterations()) * records ||
-      batch_count == 0 || syncs < batch_count) {
+      batch_count == 0 || syncs < batch_count || latency_count != batch_count) {
     state.SkipWithError("acknowledged records, published batches or WAL syncs did not match");
     return;
+  }
+  if (export_histogram) {
+    std::ofstream out(histogram_out, std::ios::app);
+    if (!out) {
+      state.SkipWithError("cannot open VESTA_COMMIT_HISTOGRAM_OUT");
+      return;
+    }
+    out << "# VESTA_BENCH_HISTOGRAM queued_records=" << records
+        << " iterations=" << state.iterations()
+        << " committed_records=" << committed
+        << " batches=" << batch_count
+        << " wal_syncs=" << syncs
+        << " latency_count=" << latency_count
+        << " latency_sum_us=" << latency_sum_us
+        << " phase=before\n"
+        << before_prometheus
+        << "# VESTA_BENCH_HISTOGRAM queued_records=" << records
+        << " phase=after\n"
+        << metrics.render_prometheus();
   }
   state.counters["records/s"] = benchmark::Counter(committed, benchmark::Counter::kIsRate);
   state.counters["syncs/batch"] = static_cast<double>(syncs) / batch_count;

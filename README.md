@@ -197,6 +197,16 @@ Closed loop, 1 KiB patch per commit, 5 s per cell ([`commit_latency.csv`](benchm
 
 All 12 cells are in the CSV. With one client, batch 16 and 64 are slower than batch 1 because the writer waits up to `batch_max_us` (1000 us) for records that never arrive.
 
+### Commit Path Profile
+
+-style CPU profile of  (Release,  999 Hz, DWARF call graphs, 409 samples) rendered with FlameGraph; most on-CPU time is WAL payload encoding ( 60.9%, of which JSON quoting 30.3% and Base64 21.8%). Time blocked in  is off-CPU and does not appear. Commands, provenance and full tables: [](docs/perf-commit-profile.md).
+
+[![Commit path flamegraph](assets/readme/flamegraph_commit.png)](assets/readme/flamegraph_commit.svg)
+
+Latency CCDF from the  histogram exported by  (306 batches at 1 record, 263 at 64). Points sit at the histogram's power-of-two bucket bounds; nothing is interpolated.
+
+![Commit latency CCDF](assets/readme/latency_ccdf_commit.png)
+
 ### Recovery Time
 
 ![Recovery time vs WAL size](assets/readme/recovery_time.png)
