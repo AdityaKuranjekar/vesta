@@ -320,10 +320,12 @@ jobs:
             exit 0
           fi
 
+          set -o pipefail
+          status=0
           format_diff=$(git diff --unified=0 --no-color --diff-filter=ACMR "$base"...HEAD \
             -- '*.cpp' '*.hpp' '*.cc' '*.h' ':(exclude)scripts/lint/cases/**' \
-            | clang-format-diff-19 -p1 -binary clang-format-19)
-          if [ -n "$format_diff" ]; then
+            | clang-format-diff-19 -p1 -binary clang-format-19) || status=$?
+          if [ -n "$format_diff" ] || [ "$status" -ne 0 ]; then
             printf '%s\n' "$format_diff"
             exit 1
           fi
