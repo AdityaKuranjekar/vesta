@@ -38,6 +38,9 @@ build_if_missing fuzz_wal_decode tests/fuzz/wal_fuzz.cpp \
   "${BUILD_DIR}/libvesta_wal.a" "${BUILD_DIR}/libvesta_fs.a" "${CRC32C_LIB}"
 build_if_missing fuzz_frame tests/fuzz/frame_fuzz.cpp \
   "${BUILD_DIR}/libvesta_net.a" "${BUILD_DIR}/libvesta_fs.a"
+build_if_missing fuzz_snapshot tests/fuzz/snapshot_fuzz.cpp \
+  "${BUILD_DIR}/libvesta_storage.a" "${BUILD_DIR}/libvesta_wal.a" \
+  "${BUILD_DIR}/libvesta_fs.a" "${BUILD_DIR}/libvesta_net.a" "${CRC32C_LIB}"
 build_if_missing fuzz_json tests/fuzz/json_fuzz.cpp \
   "${BUILD_DIR}/libvesta_net.a" "${BUILD_DIR}/libvesta_fs.a"
 
@@ -57,6 +60,7 @@ run_target() {
 
 run_target fuzz_wal_decode tests/fuzz/corpus/wal
 run_target fuzz_frame tests/fuzz/corpus/frame
+run_target fuzz_snapshot tests/fuzz/corpus/snapshot
 run_target fuzz_json tests/fuzz/corpus/json
 
 echo "All fuzz targets completed cleanly (${SECS}s each)."
