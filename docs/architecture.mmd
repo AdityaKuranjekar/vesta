@@ -8,6 +8,6 @@ flowchart LR
   A --> R["Pinned Reads (GET / GET_BLOB)"]
   P --> R
   R --> C["Tenant Payload Cache (Counting Arena)"]
-  C --> B
+  B --> C
   P --> S["Snapshot Worker (VESTASNP)"]
   P -. "v1.1" .-> F["Peer Stream & Follower ACK"]
