@@ -89,4 +89,4 @@ CheckResult Oracle::check(const std::vector<RecoveredOp>& recovered, uint64_t fi
   return {true, {}};
 }
 
-}  // namespace vesta::test
+}

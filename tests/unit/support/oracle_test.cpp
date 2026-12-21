@@ -132,5 +132,5 @@ TEST(UT_REPRO_LINE, PrintsReproCommand) {
   EXPECT_EQ(oss.str(), "REPRO: ctest --preset asan -R 'INV-1' -- --seed=1337\n");
 }
 
-}  // namespace
-}  // namespace vesta::test
+}
+}

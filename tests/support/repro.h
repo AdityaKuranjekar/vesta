@@ -55,4 +55,4 @@ class ReproGuard {
   Listener listener_;
 };
 
-}  // namespace vesta::test
+}
