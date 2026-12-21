@@ -71,6 +71,9 @@ INV_9.ShortHeaderMustMatchExpectedRecord T060
 INV_9.SizeFlipMidFileStopsStartup T052
 IT_METRICS.CountersMove T153
 IT_OPS.GetBlobRange T155
+IT_OPS.GetBlobVerifiesHashOnRead T155
+IT_OPS.GetBlobMissingFileIsError T155
+IT_OPS.GetBlobTruncatedFileIsError T155
 IT_OPS.HappyPaths T106
 IT_SMOKE.AuthAndHealth T103
 IT_VESTACTL.HealthStatsSnapshot T156

@@ -1,4 +1,7 @@
 // engine: option validation, pinned-root reads and stats over the commit pipeline
+#include <algorithm>
+#include <variant>
+
 #include "vesta/storage/engine.h"
 
 namespace vesta::storage {
@@ -42,15 +45,35 @@ Result<session::Version> Engine::get(const std::string& tenant, const std::strin
   }
   return make_error(Code::kNotFound, "version not retained", state.versions.back()->version);
 }
-Result<std::string> Engine::get_blob(const std::string&, const std::string&, uint64_t,
-                                     const std::string&, uint32_t, uint64_t, uint64_t) {
-  unimplemented("Engine::get_blob");
-}
-Result<std::string> Engine::read_blob_for_cache(const std::string&,
-                                                const std::array<std::byte, 32>&, uint64_t) {
-  unimplemented("Engine::read_blob_for_cache");
-}
-Stats Engine::stats(const std::string& tenant) const {
+Result<std::string> Engine::get_blob(const std::string& tenant, const std::string& session,
+                                     uint64_t version, const std::string& key, uint32_t item,
+                                     uint64_t off, uint64_t len) {
+  const auto pinned = root();
+  const auto found = pinned->sessions->find(Key{tenant, session});
+  if (found == pinned->sessions->end() || found->second->versions.empty()) {
+    return make_error(Code::kNotFound, "session not found");
+  }
+  const auto& versions = found->second->versions;
+  const auto match = std::ranges::find_if(
+      versions, [&](const auto& candidate) { return candidate->version == version; });
+  if (match == versions.end()) {
+    return make_error(Code::kNotFound, "version not retained", versions.back()->version);
+  }
+  const auto entry = (*match)->state.find(key);
+  if (entry == (*match)->state.end() || item >= entry->second.size()) {
+    return make_error(Code::kNotFound, "item not found");
+  }
+  const auto* ref = std::get_if<session::BlobRef>(&entry->second[item].v);
+  if (ref == nullptr) {
+    return make_error(Code::kInvalidArgument, "item is not a blob");
+  }
+  if (off > ref->length || len > ref->length - off) {
+    return make_error(Code::kInvalidArgument, "range outside blob");
+  }
+  auto bytes = read_blob_for_cache(tenant, ref->sha256, ref->length);
+  if (!bytes) return std::unexpected(bytes.error());
+  return bytes->substr(off, len);
+}Stats Engine::stats(const std::string& tenant) const {
   Stats out;
   for (const auto& [key, state] : *root()->sessions) {
     if (key.first == tenant && !state->versions.empty()) {

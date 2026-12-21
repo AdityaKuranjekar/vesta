@@ -40,6 +40,9 @@ export class BlobStore {
   [[nodiscard]] uint64_t begin_commit();
   [[nodiscard]] Result<session::BlobRef> stage(uint64_t commit, const std::string& tenant,
                                                std::span<const std::byte> bytes);
+  [[nodiscard]] Result<std::string> read(const std::string& tenant,
+                                         const std::array<std::byte, 32>& digest,
+                                         uint64_t length);
   void abort_commit(uint64_t commit);
   void publish_commit(uint64_t commit, uint64_t segment, const Root& root);
   void retain_segment(uint64_t segment, const References& refs);

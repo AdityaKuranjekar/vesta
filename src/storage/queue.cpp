@@ -201,6 +201,12 @@ Status Engine::snapshot_now() { return impl_->pipeline->snapshot(); }
 
 std::shared_ptr<const Root> Engine::root() const { return impl_->pipeline->root(); }
 
+Result<std::string> Engine::read_blob_for_cache(const std::string& tenant,
+                                                const std::array<std::byte, 32>& digest,
+                                                uint64_t length) {
+  return impl_->pipeline->read_blob(tenant, digest, length);
+}
+
 void Engine::shutdown() {
   {
     std::lock_guard lock(impl_->mutex);
