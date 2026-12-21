@@ -39,21 +39,7 @@ Vesta records versioned session state and immutable payloads under explicit comp
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    SDK["Client / Python SDK"] --> A["Asio + Tenant Auth"]
-    A --> Q["Bounded Mutation Queue"]
-    Q --> W["Single Writer + Striped CAS"]
-    W --> B["Durable Immutable Blobs"]
-    B --> L["Group WAL fdatasync"]
-    L --> P["Atomic Index Publish"]
-    A --> R["Pinned Reads"]
-    P --> R
-    R --> C["Tenant Byte-Bounded Cache"]
-    C --> B
-    P --> S["Snapshot Worker"]
-    P -. "v1.1" .-> F["Peer Stream & Follower ACK"]
-```
+![Process view: thread ownership and the durability path](assets/readme/system.png)
 
 ### The fsync-Before-Publish Path
 
@@ -63,6 +49,10 @@ flowchart LR
 4. **Group WAL sync.** The writer assigns consecutive sequences, encodes little-endian CRC32C records, appends the batch via checked `pwrite` loops, and issues one `fdatasync` for the entire batch.
 5. **Atomic publication (linearization point).** Only after `fdatasync` returns success does the writer swap the immutable published root under a short publication lock and post success replies back to Asio. On any I/O or sync failure, the write path closes permanently, admitted requests receive `OUTCOME_UNKNOWN`, and no further appends occur.
 6. **Pinned reads and snapshots.** Read workers pin the current published generation under the publication lock, release the lock, and serve inline state or cached/disk blobs. The snapshot worker pins a metadata root at a WAL segment cut `S`, writes `VESTASNP` atomically, and lets the writer unlink sealed segments covered by `S`.
+
+![Group commit timeline with crash points](assets/readme/group-commit.png)
+
+![WAL segment header and VREC record byte layout](assets/readme/wal-format.png)
 
 ---
 
@@ -75,7 +65,11 @@ Killing a server with `kill -9` leaves the OS page cache intact, so tests pass e
 - **libFuzzer targets:** `wal_fuzz`, `frame_fuzz`, and `json_fuzz` fuzz the binary WAL codec, TCP framing, and strict JSON parser under ASan/UBSan (`scripts/fuzz/run_all.sh`).
 - **Sanitizers, static analysis, and syscall guard:** Every change builds and tests under GCC 14 Debug, Clang 19 ASan+UBSan, and Clang 19 TSan, gated by `clang-tidy`, `scripts/lint/vesta_lint.py`, and [`scripts/verify/syscall_guard.sh`](scripts/verify/syscall_guard.sh) (which fails the build if raw `fsync`, `fdatasync`, `rename`, `unlink`, or `pwrite` appears outside `src/fs/posix_fs.cpp`).
 
+![Recovery state machine](assets/readme/recovery.png)
+
 ### Executable Invariants (`INV-1`–`INV-16`)
+
+![Invariant verification matrix](assets/readme/proof.png)
 
 Every invariant is registered verbatim as a CTest target (see [`docs/invariants.md`](docs/invariants.md)):
 
