@@ -82,7 +82,8 @@ TEST(INV_12, NoisyTenant) {
 TEST(INV_12, ReloadSameBytes) {
   FakeClock clock;
   const std::string binary = std::string(128, '\0') + "blob";
-  std::unique_ptr<std::FILE, decltype(&std::fclose)> backing(std::tmpfile(), std::fclose);
+  const auto close_file = [](std::FILE* file) { std::fclose(file); };
+  std::unique_ptr<std::FILE, decltype(close_file)> backing(std::tmpfile(), close_file);
   ASSERT_NE(backing, nullptr);
   const auto first_blob = binary + '\1';
   const auto second_blob = binary + '\2';
