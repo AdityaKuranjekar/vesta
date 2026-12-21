@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from pathlib import Path
 import socketserver
 import struct
 import threading
@@ -46,6 +47,9 @@ from vesta import (
 )
 
 
+_FIXTURES_DIR = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "frames"
+
+
 def _recv_exact(sock: Any, n: int) -> bytes:
     buf = bytearray()
     while len(buf) < n:
@@ -68,7 +72,9 @@ class _FakeVestaState:
         self.drop_next_mutations = 0
         self.drop_next_reads = 0
         self.forced_error: tuple[str, dict[str, Any]] | None = None
+        self.forced_raw_response: bytes | None = None
         self.corrupt_next_response: str | None = None
+        self.recorded_frames: list[bytes] = []
         self.recorded_mutation_frames: list[bytes] = []
         self.recorded_requests: list[dict[str, Any]] = []
         self.auth_count = 0
@@ -99,6 +105,7 @@ class _FakeVestaHandler(socketserver.BaseRequestHandler):
             req = json.loads(body.decode("utf-8"))
             op = req.get("op")
             with state.lock:
+                state.recorded_frames.append(raw_frame)
                 state.recorded_requests.append(req)
 
             if first_frame:
@@ -168,6 +175,12 @@ class _FakeVestaHandler(socketserver.BaseRequestHandler):
                         state.drop_next_reads -= 1
                         return
 
+                if state.forced_raw_response is not None:
+                    raw_resp = state.forced_raw_response
+                    state.forced_raw_response = None
+                    self.request.sendall(raw_resp)
+                    continue
+
                 if state.forced_error is not None:
                     err_status, extra = state.forced_error
                     state.forced_error = None
@@ -229,10 +242,10 @@ class _FakeVestaHandler(socketserver.BaseRequestHandler):
                 "version": str(ver),
                 "state": snap["state"],
                 "lifecycle": snap["lifecycle"],
-                "updated_at": str(snap["updated_at"]),
+                "updated_at": snap["updated_at"],
             }
             if snap["expected_resume_at"] is not None:
-                result["expected_resume_at"] = str(snap["expected_resume_at"])
+                result["expected_resume_at"] = snap["expected_resume_at"]
             return {"status": "OK", "result": result}
         if op == "GET_BLOB":
             sid = req["session_id"]
@@ -357,11 +370,16 @@ class _FakeVestaHandler(socketserver.BaseRequestHandler):
         elif op == "SET_LIFECYCLE":
             new_ver = sess["version"] + 1
             new_lifecycle = req["lifecycle"]
-            new_resume = (
-                int(req["expected_resume_at"])
-                if "expected_resume_at" in req
-                else None
-            )
+            if "expected_resume_at" in req:
+                raw_resume = req["expected_resume_at"]
+                if isinstance(raw_resume, bool) or not isinstance(raw_resume, int):
+                    return {
+                        "status": "INVALID_ARGUMENT",
+                        "message": "expected_resume_at must be a JSON integer",
+                    }
+                new_resume = raw_resume
+            else:
+                new_resume = None
         else:
             return {"status": "INVALID_ARGUMENT", "message": "unsupported mutation"}
 
@@ -445,6 +463,42 @@ class TestFramingAndEncoding(unittest.TestCase):
         trailing = HEADER_STRUCT.pack(2, 1, 1, 1) + b"{}extra"
         with self.assertRaises(ProtocolError):
             decode_frame(trailing)
+
+    def test_golden_frame_fixtures(self) -> None:
+        auth_bytes = (_FIXTURES_DIR / "auth_req.bin").read_bytes()
+        ver, kind, req_id, payload = decode_frame(
+            auth_bytes, expected_kind=FRAME_KIND_REQUEST
+        )
+        self.assertEqual((ver, kind, req_id), (1, FRAME_KIND_REQUEST, 1))
+        self.assertEqual(
+            payload,
+            {"op": "AUTH", "tenant_id": "t1", "token": "secret-token-t1"},
+        )
+        reencoded_auth = encode_frame(
+            1,
+            json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+            kind=FRAME_KIND_REQUEST,
+        )
+        self.assertEqual(reencoded_auth, auth_bytes)
+
+        commit_bytes = (_FIXTURES_DIR / "commit_req.bin").read_bytes()
+        ver, kind, req_id, payload = decode_frame(
+            commit_bytes, expected_kind=FRAME_KIND_REQUEST
+        )
+        self.assertEqual((ver, kind, req_id), (1, FRAME_KIND_REQUEST, 2))
+        self.assertEqual(payload["op"], "COMMIT")
+        self.assertEqual(payload["session_id"], "s1")
+        self.assertEqual(decode_u64(payload["expected_version"]), 1)
+        self.assertEqual(payload["operation_id"], "2" * 32)
+        self.assertEqual(decode_bytes(payload["patches"][0]["value"]), b"hello")
+
+        err_bytes = (_FIXTURES_DIR / "err_version_conflict.bin").read_bytes()
+        ver, kind, req_id, payload = decode_frame(
+            err_bytes, expected_kind=FRAME_KIND_RESPONSE
+        )
+        self.assertEqual((ver, kind, req_id), (1, FRAME_KIND_RESPONSE, 2))
+        self.assertEqual(payload["status"], "VERSION_CONFLICT")
+        self.assertEqual(decode_u64(payload["current_version"]), 2)
 
     def test_operation_id_format(self) -> None:
         op1 = generate_operation_id()
@@ -622,12 +676,39 @@ class TestVestaClient(unittest.TestCase):
                 with self.assertRaises(ProtocolError):
                     client.health()
 
+    def test_golden_frames_over_wire(self) -> None:
+        auth_fixture = (_FIXTURES_DIR / "auth_req.bin").read_bytes()
+        commit_fixture = (_FIXTURES_DIR / "commit_req.bin").read_bytes()
+        conflict_fixture = (_FIXTURES_DIR / "err_version_conflict.bin").read_bytes()
+
+        self.server.state.valid_tokens["t1"] = "secret-token-t1"
+        with VestaClient("127.0.0.1", self.port) as client:
+            client.auth("t1", "secret-token-t1")
+            self.server.state.forced_raw_response = conflict_fixture
+            with self.assertRaises(VersionConflictError) as conflict:
+                client.commit(
+                    "s1",
+                    expected_version=1,
+                    patches=[Patch("set", "k1", b"hello")],
+                    operation_id="2" * 32,
+                )
+            self.assertEqual(conflict.exception.current_version, 2)
+            self.assertEqual(
+                conflict.exception.message,
+                "expected version 1, current version 2",
+            )
+
+        self.assertEqual(self.server.state.recorded_frames[0], auth_fixture)
+        self.assertEqual(self.server.state.recorded_frames[1], commit_fixture)
+
     def test_client_side_validation(self) -> None:
         client = VestaClient("127.0.0.1", self.port)
         with self.assertRaises(ValueError):
             client.get("s", version=1, checkpoint="cp")
         with self.assertRaises(ValueError):
             client.set_lifecycle("s", 1, "BOGUS")
+        with self.assertRaises(ValueError):
+            client.set_lifecycle("s", 1, "RUNNING", expected_resume_at=1234)
         with self.assertRaises(ValueError):
             client.create("s", operation_id="not-hex")
 
