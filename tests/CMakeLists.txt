@@ -4,6 +4,8 @@ file(GLOB_RECURSE vesta_test_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DI
 add_executable(vesta_tests ${vesta_test_sources} support/ref_model.cpp support/client.cpp)
 target_include_directories(vesta_tests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(vesta_tests PRIVATE vesta_warnings vesta_net vesta_cache vesta_session vesta_storage vesta_wal vesta_fs vesta_metrics GTest::gtest_main GTest::gmock)
+add_dependencies(vesta_tests vestactl)
+target_compile_definitions(vesta_tests PRIVATE VESTA_VESTACTL_PATH="$<TARGET_FILE:vestactl>")
 
 function(vesta_ctest name filter)
   add_test(NAME ${name} COMMAND vesta_tests --gtest_filter=${filter})
