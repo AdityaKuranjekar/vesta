@@ -161,16 +161,17 @@ def render_proof_card(summary_json, out_dir):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache-csv", required=True, type=Path, help="cache sweep raw.csv")
+    parser.add_argument("--cache-csv", type=Path, help="cache sweep raw.csv (omit to skip cache chart)")
     parser.add_argument("--crash-summary", required=True, type=Path, help="lazyfs summary.json")
     parser.add_argument("--out", required=True, type=Path, help="output directory for PNGs")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    for path in [
-        render_cache_hit(args.cache_csv, args.out),
-        render_proof_card(args.crash_summary, args.out),
-    ]:
+    written = []
+    if args.cache_csv:
+        written.append(render_cache_hit(args.cache_csv, args.out))
+    written.append(render_proof_card(args.crash_summary, args.out))
+    for path in written:
         print(path)
     return 0
 
