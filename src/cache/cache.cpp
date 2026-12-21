@@ -85,8 +85,6 @@ struct Cache::Impl {
 
 struct Prefetcher::Impl {};
 
-std::unique_ptr<CachePolicy> make_lru() { unimplemented("make_lru"); }
-std::unique_ptr<CachePolicy> make_gdsf() { unimplemented("make_gdsf"); }
 std::unique_ptr<CachePolicy> make_arc(uint64_t) { unimplemented("make_arc"); }
 std::unique_ptr<CachePolicy> make_retention(RetentionParams) { unimplemented("make_retention"); }
 std::unique_ptr<CachePolicy> make_prefetch(RetentionParams) { unimplemented("make_prefetch"); }
@@ -192,4 +190,4 @@ void Prefetcher::cancel(const std::string&, const std::string&) {
 }
 void Prefetcher::stop() { unimplemented("Prefetcher::stop"); }
 
-}  // namespace vesta::cache
+}
