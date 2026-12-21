@@ -43,7 +43,7 @@ struct Engine::Impl {
   explicit Impl(Options opts)
       : options(std::move(opts)), clock(options.clock ? *options.clock : real_clock) {}
 
-  Code enqueue(Pending&& item) {
+  Code enqueue(Pending& item) {
     {
       std::lock_guard lock(mutex);
       if (!open || !pipeline->write_path_open()) {
@@ -182,7 +182,7 @@ Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
 void Engine::submit(session::Mutation mutation, Completion done) {
   const auto bytes = mutation_bytes(mutation);
   Pending item{std::move(mutation), std::move(done), bytes};
-  const Code code = impl_->enqueue(std::move(item));
+  const Code code = impl_->enqueue(item);
   if (code != Code::kOk) {
     item.done(make_error(code));
   }

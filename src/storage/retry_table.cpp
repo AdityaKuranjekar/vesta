@@ -30,7 +30,7 @@ struct SeqEntry {
   auto operator<=>(const SeqEntry&) const = default;
 };
 
-}  // namespace
+}
 
 struct RetryTable::Impl {
   mutable std::shared_mutex mu;
@@ -108,13 +108,16 @@ void RetryTable::join_pending(const OpId& op_id,
   std::optional<session::MutationResult> committed;
   {
     std::unique_lock lock(impl_->mu);
-    if (auto it = impl_->by_op_id.find(op_id); it != impl_->by_op_id.end() && !it->second.empty()) {
-      committed = it->second.begin()->second;
-    } else if (callback) {
-      impl_->pending[op_id].push_back(std::move(callback));
+    const auto it = impl_->by_op_id.find(op_id);
+    if (it == impl_->by_op_id.end() || it->second.empty()) {
+      if (callback) {
+        impl_->pending[op_id].push_back(std::move(callback));
+      }
+      return;
     }
+    committed = it->second.begin()->second;
   }
-  if (committed.has_value() && callback) {
+  if (callback) {
     callback(*committed);
   }
 }
@@ -139,4 +142,4 @@ size_t RetryTable::size() const {
   return impl_->entries.size();
 }
 
-}  // namespace vesta::storage
+}

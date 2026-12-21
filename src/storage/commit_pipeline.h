@@ -26,6 +26,10 @@ struct Submission {
 
 class CommitPipeline {
  public:
+  CommitPipeline(const CommitPipeline&) = delete;
+  CommitPipeline& operator=(const CommitPipeline&) = delete;
+  CommitPipeline(CommitPipeline&&) = delete;
+  CommitPipeline& operator=(CommitPipeline&&) = delete;
   [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> create(fs::Fs& fs,
                                                                       const Options& options,
                                                                       Clock& clock);
@@ -54,13 +58,13 @@ class CommitPipeline {
     Result<session::MutationResult> value;
   };
   struct StagedOp {
-    Fingerprint fp;
+    Fingerprint fp{};
     session::MutationResult result;
   };
   struct RetryInsert {
     std::string tenant;
     OpId op_id;
-    Fingerprint fp;
+    Fingerprint fp{};
     session::MutationResult result;
     uint64_t seq;
   };

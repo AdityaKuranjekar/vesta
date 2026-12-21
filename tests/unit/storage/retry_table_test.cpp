@@ -266,5 +266,5 @@ TEST(INV_5, ExpiryWindow) {
   EXPECT_EQ(horizon_one.size(), 0U);
 }
 
-}  // namespace
-}  // namespace vesta::storage
+}
+}

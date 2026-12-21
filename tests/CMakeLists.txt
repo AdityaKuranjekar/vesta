@@ -58,3 +58,4 @@ endif()
 vesta_ctest(StorageQueue StorageQueue.*)
 
 vesta_ctest(CommitPipeline CommitPipeline.*)
+vesta_ctest(StorageIndex StorageIndex.*)

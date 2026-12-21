@@ -21,7 +21,7 @@ class WriteGate {
       : open_(open), close_(close) {}
 
   template <class Operation>
-  auto run(Operation operation) const -> decltype(operation()) {
+  [[nodiscard]] auto run(Operation operation) const -> decltype(operation()) {
     if (!open_()) {
       auto status = make_status(Code::kUnavailable, "write path closed");
       if constexpr (std::is_same_v<decltype(operation()), Status>) {
