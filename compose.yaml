@@ -1,0 +1,106 @@
+name: vesta
+
+services:
+  vesta:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: vesta:local
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:7070:7070"
+      - "127.0.0.1:9100:9100"
+    volumes:
+      - vesta-data:/var/lib/vesta
+      - ./docker/vestad.conf:/etc/vesta/vestad.conf:ro
+      - ${VESTA_TENANTS_FILE:-./docker/tenants.example}:/etc/vesta/tenants:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9100/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 6
+      start_period: 5s
+    networks:
+      - vesta-net
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles:
+      - monitoring
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - vesta
+    networks:
+      - vesta-net
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles:
+      - monitoring
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-vesta}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/vesta-overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - vesta-net
+
+  vesta-follower:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: vesta:local
+    profiles:
+      - replication
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:7072:7070"
+      - "127.0.0.1:9102:9100"
+    environment:
+      VESTA_ROLE: follower
+      VESTA_PRIMARY_ADDR: vesta:7071
+      VESTA_PEER_TOKEN_FILE: /etc/vesta/peer.token
+    volumes:
+      - vesta-follower-data:/var/lib/vesta
+      - ./docker/vestad.conf:/etc/vesta/vestad.conf:ro
+      - ${VESTA_TENANTS_FILE:-./docker/tenants.example}:/etc/vesta/tenants:ro
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - vesta
+    networks:
+      - vesta-net
+
+volumes:
+  vesta-data:
+  vesta-follower-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  vesta-net:
+    driver: bridge

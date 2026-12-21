@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: vesta
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - vesta:9100
+        labels:
+          service: vestad
