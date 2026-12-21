@@ -1,5 +1,5 @@
-// examples/cpp/embedded_engine.cpp: embed the Vesta storage engine in a C++ process; run `init` then `resume` in separate processes
-// SPEC: spec.md#storage-engine
+// examples/cpp/embedded_engine.cpp: embed the Vesta storage engine in a C++ process; run `init`
+// then `resume` in separate processes SPEC: spec.md#storage-engine
 
 #include <cstdint>
 #include <cstring>
@@ -8,9 +8,9 @@
 #include <future>
 #include <iostream>
 #include <memory>
-#include <string_view>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "vesta/fs/fs.h"
@@ -51,8 +51,8 @@ Result<MutationResult> submit_and_wait(vesta::storage::Engine& engine, Mutation 
   return answer.get();
 }
 
-std::expected<std::unique_ptr<vesta::storage::Engine>, std::string> open_engine(vesta::fs::Fs& fs,
-                                                                               const std::string& dir) {
+std::expected<std::unique_ptr<vesta::storage::Engine>, std::string> open_engine(
+    vesta::fs::Fs& fs, const std::string& dir) {
   vesta::storage::Options options;
   options.dir = dir;
   auto opened = vesta::storage::Engine::open(fs, options);
@@ -79,12 +79,12 @@ int init(vesta::fs::Fs& fs, const std::string& dir) {
   if (!created) return fail("create", std::string(vesta::code_name(created.error().code)));
   uint64_t version = created->version;
   for (uint64_t n = 1; n <= 3; ++n) {
-    auto reply = submit_and_wait(
-        engine, make_mutation(Mutation::Kind::kCommit, version, 1 + n, "line " + std::to_string(n)));
+    auto reply = submit_and_wait(engine, make_mutation(Mutation::Kind::kCommit, version, 1 + n,
+                                                       "line " + std::to_string(n)));
     if (!reply) return fail("commit", std::string(vesta::code_name(reply.error().code)));
     version = reply->version;
-    std::cout << "committed line " << n << " at version " << version << " (wal_seq " << reply->wal_seq
-              << ")\n";
+    std::cout << "committed line " << n << " at version " << version << " (wal_seq "
+              << reply->wal_seq << ")\n";
   }
   return 0;
 }
