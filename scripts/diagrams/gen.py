@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import json
 import os
+import re
 import sys
 from xml.sax.saxutils import escape
 
@@ -543,9 +545,104 @@ def proof(path):
     s.save(path)
 
 
+def results_root():
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "..", "..", "benchmarks", "results")
+
+
+def latest_file(*parts):
+    root = results_root()
+    if not os.path.isdir(root):
+        return None
+    found = []
+    for d in os.listdir(root):
+        p = os.path.join(root, d, *parts)
+        if os.path.isfile(p):
+            found.append((os.path.getmtime(p), d, p))
+    if not found:
+        return None
+    found.sort()
+    return found[-1][2]
+
+
+def load_json(path):
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def hero_stats():
+    stats = []
+    bench = load_json(latest_file("bench_commit.json"))
+    if bench:
+        by_batch = {}
+        for b in bench.get("benchmarks", []):
+            if b.get("aggregate_name") != "mean":
+                continue
+            m = re.search(r"queued_records:(\d+)", b.get("name", ""))
+            if m and "records/s" in b:
+                by_batch[int(m.group(1))] = b
+        if by_batch:
+            hi = max(by_batch)
+            b = by_batch[hi]
+            stats.append((f"{b['records/s']:,.0f}", f"records/s, batch of {hi}"))
+            if "syncs/batch" in b:
+                stats.append((f"{b['syncs/batch']:g}", f"fdatasync per batch of {hi}"))
+            lo = min(by_batch)
+            if lo != hi:
+                stats.append((f"{by_batch[lo]['records/s']:,.0f}", f"records/s, batch of {lo}"))
+    lz = load_json(latest_file("lazyfs", "summary.json"))
+    if lz and lz.get("mode") == "live" and "seeds_passed" in lz:
+        stats.append((f"{lz['seeds_passed']}/{lz['seeds']}", "LazyFS seeds passed"))
+        stats.append((str(lz.get("total_lost_acks", lz.get("lost_acks", 0))), f"acknowledged writes lost of {lz.get('total_acked', '?')}"))
+    return stats
+
+
+def hero(path):
+    stats = hero_stats()
+    h = 560 if stats else 440
+    s = Svg(1600, h, "")
+    s.text(64, 112, "vesta", 56, TEXT, bold=True)
+    s.text(64, 156, "crash-safe versioned state for AI agents", 20, MUTED)
+    s.text(64, 196, "a confirmed write is never lost; an unconfirmed write is never silently doubled.", 14, ACC)
+    nodes = [
+        ("Asio I/O threads", "frame decode, strict JSON"),
+        ("bounded queue", "per-tenant, BUSY on overflow"),
+        ("writer thread", "CAS, op-ID retry window"),
+        ("WAL group commit", "one fdatasync per batch"),
+        ("publish", "linearization point"),
+        ("ACK", "reply to client"),
+    ]
+    x0, y, w, gap, nh = 64, 250, 200, 56, 72
+    for i, (a, b) in enumerate(nodes):
+        x = x0 + i * (w + gap) - (i * 0)
+        acc = i in (3, 4)
+        s.rect(x, y, w - 0, nh, ACC if acc else STROKE2, BG, sw=1)
+        s.text(x + 14, y + 30, a, 13, TEXT, bold=True)
+        s.text(x + 14, y + 52, b, 11, ACC if acc else MUTED)
+        if i < len(nodes) - 1:
+            s.line(x + w, y + nh // 2, x + w + gap, y + nh // 2, acc=i in (2, 3, 4))
+    s.text(x0 + 3 * (w + gap), y - 14, "durable before visible", 11, ACC)
+    if stats:
+        ys = 400
+        s.line(64, ys - 28, 1536, ys - 28, False, arrow=False, stroke=STROKE)
+        cw = (1536 - 64) / len(stats)
+        for i, (big, small) in enumerate(stats):
+            cx = 64 + i * cw
+            s.text(cx, ys + 28, big, 36, TEXT, bold=True)
+            s.text(cx, ys + 56, small, 12, MUTED)
+        s.text(64, h - 28, "numbers read from benchmarks/results at generation time", 10, DIM)
+    s.save(path)
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "assets/readme"
     os.makedirs(out, exist_ok=True)
+    hero(os.path.join(out, "hero.svg"))
     system(os.path.join(out, "system.svg"))
     wal_format(os.path.join(out, "wal-format.svg"))
     group_commit(os.path.join(out, "group-commit.svg"))

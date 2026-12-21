@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 0 1600 560" font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace">
+<defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#161b22" stroke-width="1"/></pattern><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#484f58"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker></defs>
+<rect width="1600" height="560" fill="#0d1117"/>
+<rect width="1600" height="560" fill="url(#g)"/>
+<text x="32" y="40" font-size="17" fill="#c9d1d9" text-anchor="start" font-weight="700"></text>
+<text x="64" y="112" font-size="56" fill="#c9d1d9" text-anchor="start" font-weight="700">vesta</text>
+<text x="64" y="156" font-size="20" fill="#8b949e" text-anchor="start">crash-safe versioned state for AI agents</text>
+<text x="64" y="196" font-size="14" fill="#58a6ff" text-anchor="start">a confirmed write is never lost; an unconfirmed write is never silently doubled.</text>
+<rect x="64" y="250" width="200" height="72" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="78" y="280" font-size="13" fill="#c9d1d9" text-anchor="start" font-weight="700">Asio I/O threads</text>
+<text x="78" y="302" font-size="11" fill="#8b949e" text-anchor="start">frame decode, strict JSON</text>
+<line x1="264" y1="286" x2="320" y2="286" stroke="#484f58" stroke-width="1" marker-end="url(#a)"/>
+<rect x="320" y="250" width="200" height="72" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="334" y="280" font-size="13" fill="#c9d1d9" text-anchor="start" font-weight="700">bounded queue</text>
+<text x="334" y="302" font-size="11" fill="#8b949e" text-anchor="start">per-tenant, BUSY on overflow</text>
+<line x1="520" y1="286" x2="576" y2="286" stroke="#484f58" stroke-width="1" marker-end="url(#a)"/>
+<rect x="576" y="250" width="200" height="72" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="590" y="280" font-size="13" fill="#c9d1d9" text-anchor="start" font-weight="700">writer thread</text>
+<text x="590" y="302" font-size="11" fill="#8b949e" text-anchor="start">CAS, op-ID retry window</text>
+<line x1="776" y1="286" x2="832" y2="286" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="832" y="250" width="200" height="72" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="846" y="280" font-size="13" fill="#c9d1d9" text-anchor="start" font-weight="700">WAL group commit</text>
+<text x="846" y="302" font-size="11" fill="#58a6ff" text-anchor="start">one fdatasync per batch</text>
+<line x1="1032" y1="286" x2="1088" y2="286" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1088" y="250" width="200" height="72" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1102" y="280" font-size="13" fill="#c9d1d9" text-anchor="start" font-weight="700">publish</text>
+<text x="1102" y="302" font-size="11" fill="#58a6ff" text-anchor="start">linearization point</text>
+<line x1="1288" y1="286" x2="1344" y2="286" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1344" y="250" width="200" height="72" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="1358" y="280" font-size="13" fill="#c9d1d9" text-anchor="start" font-weight="700">ACK</text>
+<text x="1358" y="302" font-size="11" fill="#8b949e" text-anchor="start">reply to client</text>
+<text x="832" y="236" font-size="11" fill="#58a6ff" text-anchor="start">durable before visible</text>
+<line x1="64" y1="372" x2="1536" y2="372" stroke="#30363d" stroke-width="1"/>
+<text x="64.0" y="428" font-size="36" fill="#c9d1d9" text-anchor="start" font-weight="700">14,688</text>
+<text x="64.0" y="456" font-size="12" fill="#8b949e" text-anchor="start">records/s, batch of 64</text>
+<text x="358.4" y="428" font-size="36" fill="#c9d1d9" text-anchor="start" font-weight="700">1</text>
+<text x="358.4" y="456" font-size="12" fill="#8b949e" text-anchor="start">fdatasync per batch of 64</text>
+<text x="652.8" y="428" font-size="36" fill="#c9d1d9" text-anchor="start" font-weight="700">817</text>
+<text x="652.8" y="456" font-size="12" fill="#8b949e" text-anchor="start">records/s, batch of 1</text>
+<text x="947.1999999999999" y="428" font-size="36" fill="#c9d1d9" text-anchor="start" font-weight="700">20/20</text>
+<text x="947.1999999999999" y="456" font-size="12" fill="#8b949e" text-anchor="start">LazyFS seeds passed</text>
+<text x="1241.6" y="428" font-size="36" fill="#c9d1d9" text-anchor="start" font-weight="700">0</text>
+<text x="1241.6" y="456" font-size="12" fill="#8b949e" text-anchor="start">acknowledged writes lost of 800</text>
+<text x="64" y="532" font-size="10" fill="#6e7681" text-anchor="start">numbers read from benchmarks/results at generation time</text>
+</svg>
