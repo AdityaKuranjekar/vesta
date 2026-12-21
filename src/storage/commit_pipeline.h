@@ -8,6 +8,7 @@
 #include <set>
 #include <vector>
 
+#include "index.h"
 #include "vesta/storage/engine.h"
 #include "vesta/storage/root.h"
 #include "vesta/wal/segment_writer.h"
@@ -54,19 +55,15 @@ class CommitPipeline {
   [[nodiscard]] bool rotate();
   void fail(const Status& status);
   void reply_error(Submission& item, Status status, bool dependent);
-  void ensure_view();
 
   fs::Fs& fs_;
   const Options& options_;
   Clock& clock_;
   wal::SegmentWriter writer_;
   std::shared_ptr<RetryTable> retries_;
-  mutable std::mutex publish_mu_;
-  std::shared_ptr<const Root> root_;
+  Index index_;
   std::atomic<bool> open_{true};
 
-  std::shared_ptr<SessionMap> view_;
-  std::set<Key> touched_;
   std::map<std::pair<std::string, OpId>, StagedOp> staged_ops_;
   std::vector<RetryInsert> inserts_;
   std::vector<Held> held_;
