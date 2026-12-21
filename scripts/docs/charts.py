@@ -79,38 +79,6 @@ def mean(values):
     return sum(values) / len(values)
 
 
-def render_cache_hit(raw_csv, out_dir):
-    rows = read_csv(raw_csv, CACHE_HEADER)
-    cells = defaultdict(list)
-    budgets = set()
-    for r in rows:
-        key = (r["policy"], int(r["budget_pct"]))
-        cells[key].append(float(r["hit_rate"]) * 100.0)
-        budgets.add(int(r["budget_pct"]))
-    budgets = sorted(budgets)
-    policies = [p for p in POLICY_ORDER if any((p, b) in cells for b in budgets)]
-    if not policies:
-        raise RuntimeError(f"{raw_csv}: no policy rows")
-
-    fig, ax = plt.subplots(figsize=FIG_SIZE)
-    for p in policies:
-        xs, ys = [], []
-        for b in budgets:
-            if (p, b) in cells:
-                xs.append(b)
-                ys.append(mean(cells[(p, b)]))
-        ax.plot(xs, ys, marker="o", markersize=4, color=POLICY_COLOR[p], linestyle=POLICY_STYLE[p], linewidth=1.2, label=POLICY_LABEL[p])
-    ax.set_xlabel("Cache budget (% of working set)", color=INK, fontsize=11)
-    ax.set_ylabel("Hit rate (%, mean over seeds)", color=INK, fontsize=11)
-    ax.set_xticks(budgets)
-    ax.set_ylim(0, 100)
-    style_axes(ax)
-    ax.legend(frameon=False, fontsize=9, loc="lower right", labelcolor=INK)
-    ax.set_title("Cache hit rate by eviction policy", loc="left", color=INK, fontsize=12)
-    fig.tight_layout()
-    return save(fig, out_dir, "cache_hit.png")
-
-
 def load_commit_bench(bench_json):
     with open(bench_json, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -168,6 +136,127 @@ def render_commit_throughput(bench_json, out_dir):
     return save(fig, out_dir, "commit_throughput.png")
 
 
+def read_dicts(path):
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def render_cache_hit_rate(cache_csv, out_dir):
+    rows = read_dicts(cache_csv)
+    wanted = ["lru", "gdsf", "arc"]
+    cells = defaultdict(list)
+    budgets = set()
+    for r in rows:
+        if r["policy"] not in wanted or r["trace"] != "toolwait":
+            continue
+        budget = int(r["cache_pct"])
+        budgets.add(budget)
+        cells[(r["policy"], budget)].append(float(r["hit_rate"]) * 100.0)
+    budgets = sorted(budgets)
+    if not cells:
+        raise RuntimeError(f"{cache_csv}: no LRU/GDSF/ARC toolwait rows")
+
+    fig, ax = plt.subplots(figsize=FIG_SIZE)
+    for p in wanted:
+        xs = [b for b in budgets if (p, b) in cells]
+        ys = [mean(cells[(p, b)]) for b in xs]
+        lo = [min(cells[(p, b)]) for b in xs]
+        hi = [max(cells[(p, b)]) for b in xs]
+        ax.fill_between(xs, lo, hi, color=POLICY_COLOR[p], alpha=0.15, linewidth=0)
+        ax.plot(xs, ys, marker="o", markersize=4, color=POLICY_COLOR[p],
+                linestyle=POLICY_STYLE[p], linewidth=1.2, label=POLICY_LABEL[p])
+    ax.set_xlabel("Cache size (% of working set)", color=INK, fontsize=9)
+    ax.set_ylabel("Hit rate (%)", color=INK, fontsize=9)
+    ax.set_xticks(budgets)
+    ax.set_ylim(0, 35)
+    style_axes(ax)
+    ax.legend(frameon=False, fontsize=9, loc="upper left", labelcolor=INK)
+    ax.set_title("Cache hit rate by eviction policy (toolwait trace)", loc="left", color=INK, fontsize=12)
+    fig.text(
+        0.01,
+        0.02,
+        "line: mean of 6 runs (3 seeds x 2 cold latencies); band: min to max. "
+        "Cold latency did not change hit rate.",
+        fontsize=7,
+        color=MUTED,
+        ha="left",
+    )
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    return save(fig, out_dir, "cache_hit.png")
+
+
+def render_commit_latency(latency_csv, out_dir):
+    rows = read_dicts(latency_csv)
+    by_batch = defaultdict(list)
+    for r in rows:
+        by_batch[int(r["batch_max_records"])].append(
+            (int(r["threads"]), float(r["p50_us"]) / 1000.0, float(r["p99_us"]) / 1000.0)
+        )
+    batches = sorted(by_batch)
+    fig, (ax_p50, ax_p99) = plt.subplots(1, 2, figsize=FIG_SIZE, sharex=True)
+    for b in batches:
+        pts = sorted(by_batch[b])
+        xs = [t for t, _, _ in pts]
+        color = {1: "#8b949e", 16: "#6e7681", 64: ACCENT}.get(b, INK)
+        style = {1: "-", 16: "--", 64: "-"}.get(b, "-")
+        ax_p50.plot(xs, [p50 for _, p50, _ in pts], marker="o", markersize=4, color=color,
+                    linestyle=style, linewidth=1.2, label=f"batch {b}")
+        ax_p99.plot(xs, [p99 for _, _, p99 in pts], marker="o", markersize=4, color=color,
+                    linestyle=style, linewidth=1.2, label=f"batch {b}")
+    for ax, title in [(ax_p50, "p50"), (ax_p99, "p99")]:
+        ax.set_xscale("log", base=2)
+        ax.set_xticks([1, 4, 16, 64])
+        ax.set_xticklabels(["1", "4", "16", "64"])
+        ax.set_xlabel("Concurrent clients", color=INK, fontsize=9)
+        ax.set_title(title, loc="left", color=INK, fontsize=10)
+        style_axes(ax)
+    ax_p50.set_ylabel("Commit latency (ms)", color=INK, fontsize=9)
+    ax_p50.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=INK)
+    fig.suptitle("Commit latency vs concurrency and batch size", x=0.01, ha="left", color=INK, fontsize=12)
+    fig.text(
+        0.01,
+        0.02,
+        "one 5 s closed-loop run per cell, WSL2, Release build, 1 KiB per commit; indicative only.",
+        fontsize=7,
+        color=MUTED,
+        ha="left",
+    )
+    fig.tight_layout(rect=(0, 0.06, 1, 0.94))
+    return save(fig, out_dir, "commit_latency.png")
+
+
+def render_recovery(recovery_csv, out_dir):
+    rows = read_dicts(recovery_csv)
+    by_size = defaultdict(list)
+    for r in rows:
+        by_size[int(r["wal_bytes"])].append(float(r["recovery_ms"]))
+    sizes = sorted(by_size)
+    xs = [s / 1e6 for s in sizes]
+    fig, ax = plt.subplots(figsize=FIG_SIZE)
+    for x, s in zip(xs, sizes):
+        vals = by_size[s]
+        ax.plot([x, x], [min(vals), max(vals)], color=MUTED, linewidth=0.8, zorder=2)
+        ax.scatter([x] * len(vals), vals, s=16, color=ACCENT, zorder=3)
+    ax.plot(xs, [median(by_size[s]) for s in sizes], color=ACCENT, linewidth=1.2, zorder=2)
+    ax.set_xlabel("WAL size (MB)", color=INK, fontsize=9)
+    ax.set_ylabel("Engine::open time (ms)", color=INK, fontsize=9)
+    ax.set_xlim(0, max(xs) * 1.05)
+    ax.set_ylim(0, max(max(v) for v in by_size.values()) * 1.1)
+    style_axes(ax)
+    ax.set_title("Recovery time vs WAL size", loc="left", color=INK, fontsize=12)
+    fig.text(
+        0.01,
+        0.02,
+        "dots: each of 3 runs per size; line: median. Copy of a live store after all acks, no snapshot. "
+        "WSL2, Release build.",
+        fontsize=7,
+        color=MUTED,
+        ha="left",
+    )
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    return save(fig, out_dir, "recovery_time.png")
+
+
 def load_crash_summary(summary_json):
     with open(summary_json, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -221,6 +310,8 @@ def main(argv):
     parser.add_argument("--cache-csv", type=Path, help="cache sweep raw.csv (omit to skip cache chart)")
     parser.add_argument("--crash-summary", required=True, type=Path, help="lazyfs summary.json")
     parser.add_argument("--commit-json", type=Path, help="bench_commit.json (omit to skip throughput chart)")
+    parser.add_argument("--latency-csv", type=Path, help="commit_latency.csv (omit to skip)")
+    parser.add_argument("--recovery-csv", type=Path, help="recovery_time.csv (omit to skip)")
     parser.add_argument("--out", required=True, type=Path, help="output directory for PNGs")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -229,7 +320,11 @@ def main(argv):
     if args.commit_json:
         written.append(render_commit_throughput(args.commit_json, args.out))
     if args.cache_csv:
-        written.append(render_cache_hit(args.cache_csv, args.out))
+        written.append(render_cache_hit_rate(args.cache_csv, args.out))
+    if args.latency_csv:
+        written.append(render_commit_latency(args.latency_csv, args.out))
+    if args.recovery_csv:
+        written.append(render_recovery(args.recovery_csv, args.out))
     written.append(render_proof_card(args.crash_summary, args.out))
     for path in written:
         print(path)
