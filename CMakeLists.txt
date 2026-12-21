@@ -46,8 +46,10 @@ foreach(lib fs wal storage session net cache metrics)
   vesta_add_lib(${lib})
 endforeach()
 
+target_sources(vesta_storage PUBLIC FILE_SET CXX_MODULES FILES src/storage/gc.cpp)
+
 target_link_libraries(vesta_wal PUBLIC vesta_fs Crc32c::crc32c)
-target_link_libraries(vesta_storage PUBLIC vesta_wal vesta_fs)
+target_link_libraries(vesta_storage PUBLIC vesta_wal vesta_fs PRIVATE OpenSSL::Crypto)
 get_target_property(session_sources vesta_session SOURCES)
 list(REMOVE_ITEM session_sources "${PROJECT_SOURCE_DIR}/src/session/model.cpp")
 set_property(TARGET vesta_session PROPERTY SOURCES ${session_sources})
