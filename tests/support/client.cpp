@@ -96,6 +96,8 @@ bool Client::closed_by_peer(int timeout_ms) {
   }
 }
 
+void Client::idle(int ms) { ::poll(nullptr, 0, ms); }
+
 size_t Client::drain(int timeout_ms) {
   std::array<std::byte, 65536> sink{};
   size_t total = 0;
