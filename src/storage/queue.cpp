@@ -1,0 +1,167 @@
+// queue: bounded mutation admission and single-writer batch collection
+#include "vesta/storage/engine.h"
+
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+namespace vesta::storage {
+
+namespace {
+
+struct Pending {
+  session::Mutation mutation;
+  Completion done;
+  uint64_t bytes;
+};
+
+uint64_t mutation_bytes(const session::Mutation& mutation) {
+  uint64_t bytes = sizeof(Pending) + mutation.tenant.size() + mutation.session.size();
+  for (const auto& patch : mutation.patches) {
+    bytes += sizeof(patch) + patch.key.size();
+    if (patch.value) {
+      if (const auto* value = std::get_if<std::string>(&patch.value->v)) {
+        bytes += value->size();
+      }
+    }
+  }
+  if (mutation.checkpoint) {
+    bytes += mutation.checkpoint->name.size();
+  }
+  return bytes;
+}
+
+}
+
+struct Engine::Impl {
+  explicit Impl(Options opts)
+      : options(std::move(opts)), clock(options.clock ? *options.clock : real_clock) {}
+
+  Code enqueue(Pending&& item) {
+    {
+      std::lock_guard lock(mutex);
+      if (!open) {
+        return Code::kUnavailable;
+      }
+      if (pending.size() >= options.queue_max_items ||
+          item.bytes > options.queue_max_bytes - queued_bytes) {
+        return Code::kBusy;
+      }
+      pending.push_back(std::move(item));
+      queued_bytes += pending.back().bytes;
+    }
+    ready.notify_one();
+    return Code::kOk;
+  }
+
+  std::vector<Pending> collect(bool wait) {
+    std::unique_lock lock(mutex);
+    if (wait) {
+      ready.wait(lock, [this] { return !pending.empty() || !open; });
+    }
+    std::vector<Pending> batch;
+    if (pending.empty()) {
+      return batch;
+    }
+
+    const int64_t start = clock.steady_us();
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::microseconds(options.batch_max_us);
+    do {
+      batch.push_back(std::move(pending.front()));
+      queued_bytes -= batch.back().bytes;
+      pending.pop_front();
+      if (batch.size() == options.batch_max_records) {
+        break;
+      }
+      const auto expired = [&] {
+        return static_cast<uint64_t>(clock.steady_us()) - static_cast<uint64_t>(start) >=
+                   options.batch_max_us ||
+               (wait && std::chrono::steady_clock::now() >= deadline);
+      };
+      if (expired()) {
+        break;
+      }
+      if (wait && pending.empty() &&
+          (!ready.wait_until(lock, deadline, [this] { return !pending.empty() || !open; }) ||
+           expired())) {
+        break;
+      }
+    } while (!pending.empty());
+    return batch;
+  }
+
+  bool run_batch(bool wait) {
+    auto batch = collect(wait);
+    for (auto& item : batch) {
+      item.done(make_error(Code::kUnavailable, "commit pipeline unavailable"));
+    }
+    return !batch.empty();
+  }
+
+  const Options options;
+  RealClock real_clock;
+  Clock& clock;
+  mutable std::mutex mutex;
+  std::condition_variable ready;
+  std::deque<Pending> pending;
+  uint64_t queued_bytes = 0;
+  bool open = true;
+  std::thread writer;
+};
+
+Engine::Engine(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+Engine::~Engine() { shutdown(); }
+
+Result<std::unique_ptr<Engine>> Engine::open(fs::Fs&, Options options) {
+  if (options.batch_max_records == 0 || options.queue_max_items == 0 ||
+      options.queue_max_bytes == 0) {
+    return make_error(Code::kInvalidArgument, "batch count and queue limits must be positive");
+  }
+  auto engine = std::unique_ptr<Engine>(new Engine(std::make_unique<Impl>(std::move(options))));
+  if (!engine->impl_->options.manual_writer) {
+    engine->impl_->writer = std::thread([impl = engine->impl_.get()] {
+      while (impl->run_batch(true)) {
+      }
+    });
+  }
+  return engine;
+}
+
+void Engine::submit(session::Mutation mutation, Completion done) {
+  const auto bytes = mutation_bytes(mutation);
+  Pending item{std::move(mutation), std::move(done), bytes};
+  const Code code = impl_->enqueue(std::move(item));
+  if (code != Code::kOk) {
+    item.done(make_error(code));
+  }
+}
+
+bool Engine::step_batch() {
+  return impl_->options.manual_writer && impl_->run_batch(false);
+}
+
+bool Engine::write_path_open() const {
+  std::lock_guard lock(impl_->mutex);
+  return impl_->open;
+}
+
+void Engine::shutdown() {
+  {
+    std::lock_guard lock(impl_->mutex);
+    impl_->open = false;
+  }
+  impl_->ready.notify_one();
+  if (impl_->options.manual_writer) {
+    while (step_batch()) {
+    }
+  } else if (impl_->writer.joinable() && impl_->writer.get_id() != std::this_thread::get_id()) {
+    impl_->writer.join();
+  }
+}
+
+}
