@@ -84,28 +84,17 @@ Full scenario suite (S1 to S6): `bash scripts/demo/all.sh`.
 ### One Write, Step by Step
 
 ```mermaid
-sequenceDiagram
-    participant C as Client
-    participant N as Connection
-    participant Q as Engine queue
-    participant W as CommitPipeline writer
-    participant S as SegmentWriter
-    participant I as Index
-    C->>N: frame (JSON mutation)
-    N->>Q: Engine::submit
-    Q->>W: CommitPipeline::run (batch)
-    W->>W: stage: retry check, apply, encode
-    W->>S: append
-    W->>S: sync (one fdatasync per batch)
-    alt sync fails (EIO)
-        S-->>W: error status
-        W->>W: fail: close write path
-        W-->>C: Code::kOutcomeUnknown
-    else sync succeeds
-        W->>I: Index::publish
-        W-->>N: done(result)
-        N-->>C: ACK
-    end
+flowchart LR
+    A["Agent sends a change"] --> B["Vesta checks it and puts it in line"]
+    B --> C["Changes are grouped into one batch"]
+    C --> D["Batch is written to the log on disk"]
+    D --> E["Disk confirms it is saved"]
+    E --> F["The new version becomes visible"]
+    F --> G["Agent gets the OK"]
+    D -. "disk fails" .-> X["Vesta stops accepting writes instead of guessing"]
+    A -. "retry" .-> R["Retry with same ID -> same answer, never applied twice"]
+    classDef safe fill:#e6f4ea,stroke:#1e7e34,color:#14532d
+    class D,E,F,G safe
 ```
 
 ![Group commit timeline with crash points](assets/readme/group-commit.png)
@@ -126,16 +115,17 @@ Killing a server with `kill -9` leaves the OS page cache intact, so tests pass e
 ### Recovery Decision Path
 
 ```mermaid
-stateDiagram-v2
-    [*] --> LoadSnapshot: recover_store
-    LoadSnapshot --> Refuse: snapshot invalid (kCorruption)
-    LoadSnapshot --> Replay: snapshot loaded or absent
-    Replay --> TornTail: wal::for_each_record reports torn_tail
-    Replay --> Refuse: other decode error (kCorruption)
-    Replay --> Serve: all segments replayed
-    TornTail --> Serve: truncate active segment at truncate_at
-    Refuse --> [*]: startup stops
-    Serve --> [*]: vestad accepts clients
+flowchart TD
+    A["Vesta restarts"] --> B["Loads the last snapshot"]
+    B --> C["Replays the log"]
+    C --> D{"Half-written last entry?"}
+    D -- "yes" --> E["Drop it (never confirmed)"]
+    D -- "no" --> F{"Damaged older entry?"}
+    F -- "yes" --> G["Refuse to start and report it"]
+    F -- "no" --> H["Ready: every confirmed write is back"]
+    E --> H
+    classDef safe fill:#e6f4ea,stroke:#1e7e34,color:#14532d
+    class H safe
 ```
 
 ![Recovery state machine](assets/readme/recovery.png)
