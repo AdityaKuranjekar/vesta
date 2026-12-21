@@ -125,3 +125,4 @@ StorageQueue.ByteLimitRejectsOversizedPayloadAndAccountsForQueuedItems T060
 StorageQueue.ManualStepUsesInjectedBatchDeadline T060
 StorageQueue.ShutdownDrainsBackgroundWriterAndClosesAdmission T060
 INV_1.NegativeControlLostAck T101b
+IT_METRICS.ManagementHttp T200

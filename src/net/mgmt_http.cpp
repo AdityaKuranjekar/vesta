@@ -70,7 +70,7 @@ asio::awaitable<void> serve_request(tcp::socket connection, const metrics::Regis
 
 }
 
-tcp::acceptor make_management_listener(asio::io_context& io, tcp::endpoint endpoint) {
+tcp::acceptor make_management_listener(asio::io_context& io, const tcp::endpoint& endpoint) {
   return tcp::acceptor(io, endpoint);
 }
 

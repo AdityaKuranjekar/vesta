@@ -26,9 +26,13 @@ class Gateway {
  public:
   Gateway(Config config, Dispatch dispatch, Clock& clock);
   ~Gateway();
+  Gateway(const Gateway&) = delete;
+  Gateway& operator=(const Gateway&) = delete;
+  Gateway(Gateway&&) = delete;
+  Gateway& operator=(Gateway&&) = delete;
   void run();
   void stop();
-  uint16_t bound_port() const;
+  [[nodiscard]] uint16_t bound_port() const;
 
  private:
   struct State;

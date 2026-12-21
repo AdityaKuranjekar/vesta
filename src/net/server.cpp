@@ -58,7 +58,7 @@ Status validate_config(const Config& config, const storage::Options& options) {
 }
 
 struct Server::Impl {
-  Impl(storage::Engine& engine, cache::Cache& cache, Config config, Clock& clock)
+  Impl(storage::Engine& engine, cache::Cache& cache, const Config& config, Clock& clock)
       : gateway(config, engine_dispatch(engine, &cache, config), clock) {}
 
   Gateway gateway;

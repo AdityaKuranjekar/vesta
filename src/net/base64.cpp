@@ -70,7 +70,7 @@ Status decode_final_quantum(std::string_view q, std::vector<std::byte>& out) {
   return Status{};
 }
 
-}  // namespace
+}
 
 std::string base64_encode(std::span<const std::byte> data) {
   if (data.empty()) {
@@ -137,4 +137,4 @@ Result<std::vector<std::byte>> base64_decode(std::string_view text) {
   return out;
 }
 
-}  // namespace vesta::net
+}

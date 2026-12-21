@@ -35,7 +35,7 @@ std::string write_token(const std::string& dir, const std::string& token) {
   return path;
 }
 
-}  // namespace
+}
 
 TEST(IT_VESTACTL, HealthStatsSnapshot) {
   {
