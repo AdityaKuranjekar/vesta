@@ -1,11 +1,234 @@
 # Vesta
 
-Vesta is a C++23 durable, deterministic storage engine built with strict crash-safety invariants and reproducible verification.
+[![CI](https://github.com/AdityaKuranjekar/vesta/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKuranjekar/vesta/actions/workflows/ci.yml)
+[![Nightly](https://github.com/AdityaKuranjekar/vesta/actions/workflows/nightly.yml/badge.svg)](https://github.com/AdityaKuranjekar/vesta/actions/workflows/nightly.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-## Documentation & Planning
-- Planning & roadmap: `.planning/PROJECT.md`, `.planning/REQUIREMENTS.md`, `.planning/ROADMAP.md`
-- Specification & invariants: `docs/spec.md`, `docs/invariants.md`, `docs/adr/`
-- Agent instructions: `AGENTS.md`
+A C++23 crash-safe state engine for AI agent workflows: single-writer group-commit WAL, content-addressed blobs, deterministic crash recovery, and tenant-bounded lifecycle-aware caching.
+
+![Vesta OS-crash durability demo (pending recording)](assets/hero.gif)
+
+*Hero demo ([`demos/hero.tape`](demos/hero.tape)): commits acknowledged state through `vestad`, drops unsynced page-cache writes under LazyFS, restarts, and verifies zero confirmed writes lost. Render with `bash scripts/demo/record_all.sh` to generate `assets/hero.gif`.*
+
+---
+
+## The Problem
+
+An AI agent calls an external tool—charging a card, sending an email, or mutating a ticket. The tool finishes. Then the agent process or host crashes before the result is recorded. When the next worker starts, it has no durable record of whether the tool ran: it either drops the completed step or invokes the tool a second time and doubles the side effect.
+
+A second problem shows up when hundreds of agents pause simultaneously waiting on slow tools. Keeping every paused agent's payloads in RAM starves active turns, while blindly evicting them causes foreground reload stalls the moment a tool returns. [NVIDIA Dynamo's work on agentic inference caching](https://developer.nvidia.com/blog/full-stack-optimizations-for-agentic-inference-with-nvidia-dynamo/) inspired this second question. Vesta investigates application-layer payload residency independently; no NVIDIA product requirement, adoption, or affiliation is claimed.
+
+---
+
+## The Promise
+
+**A confirmed write is never lost, and an unconfirmed write is never silently doubled.**
+
+Vesta records versioned session state and immutable payloads under explicit compare-and-swap (CAS) and bounded operation-ID retries. Applications record intent before calling an external tool and record the result afterward; on an ambiguous restart, Vesta surfaces the uncommitted intent so the caller reconciles against the external system instead of guessing.
+
+| Category | Vesta Guarantees | Explicit Non-Goals |
+|---|---|---|
+| **Durability** | Every acknowledged v1 mutation survives process or OS crash when the filesystem and device honor `fdatasync`/`fsync` (`INV-1`, `INV-3`). | Surviving silent disk corruption without stopping, or guaranteeing durability on filesystems that lie about sync (such as `/mnt/c` 9P mounts). |
+| **Visibility & Concurrency** | Single-session version CAS with linearizable reads against post-sync publication (`INV-2`). No reader observes unsynced state. | Multi-session ACID transactions or cross-session snapshots. |
+| **Retries & Side Effects** | Bounded `(tenant, operation_id)` retry table prevents silent double-application across dropped replies, crashes, and snapshots (`INV-5`). | Exactly-once execution of external tools. External side effects require intent recording plus reconciliation or tool-side idempotency (`INV-16`). |
+| **Failure Handling** | Any write, `ENOSPC`, or sync error permanently closes the write path (`fail-closed`), returning `OUTCOME_UNKNOWN` to admitted callers (`INV-4`). | Retrying `fdatasync` after `EIO` or continuing to append after uncertain persistence. |
+| **Caching & Isolation** | Per-tenant constant-time `AUTH`, tenant-scoped blobs and retry keys, and byte-bounded cache arenas charging full metadata overhead (`INV-12`). Cache eviction affects latency only. | Global cross-tenant deduplication, vector search, LLM inference, or internet-facing exposure without a trusted network boundary. |
+| **Deployment Scope** | Single-node v1 engine on Linux/WSL2 `ext4`; manual fenced primary-follower replication in v1.1 (`INV-13`–`INV-15`). | Automatic leader election, consensus failover, or workflow-replay orchestration. |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    SDK["Client / Python SDK"] --> A["Asio + Tenant Auth"]
+    A --> Q["Bounded Mutation Queue"]
+    Q --> W["Single Writer + Striped CAS"]
+    W --> B["Durable Immutable Blobs"]
+    B --> L["Group WAL fdatasync"]
+    L --> P["Atomic Index Publish"]
+    A --> R["Pinned Reads"]
+    P --> R
+    R --> C["Tenant Byte-Bounded Cache"]
+    C --> B
+    P --> S["Snapshot Worker"]
+    P -. "v1.1" .-> F["Peer Stream & Follower ACK"]
+```
+
+### The fsync-Before-Publish Path
+
+1. **Ingress and admission.** Standalone Asio worker threads parse length-prefixed frames, validate strict JSON against per-op schemas, authenticate the connection via constant-time `AUTH`, and enqueue mutations into a bounded MPSC queue (rejecting overflow early with `BUSY`).
+2. **Staged validation under striped CAS.** One WAL writer thread collects a batch up to `batch_max_records` or `batch_max_us`. Under each session's striped lock, it checks the `(tenant, operation_id)` retry table before CAS, validates version and patch rules against a batch-private staged view, and releases the stripe before performing any disk I/O.
+3. **Dependencies precede the WAL.** Payloads larger than `blob_inline_threshold` are hashed with OpenSSL SHA-256 and persisted under a tenant-local directory: write temp file, `fsync` file, atomic `rename`, and `fsync` parent directory. WAL segment creation follows the same barrier before any record appends.
+4. **Group WAL sync.** The writer assigns consecutive sequences, encodes little-endian CRC32C records, appends the batch via checked `pwrite` loops, and issues one `fdatasync` for the entire batch.
+5. **Atomic publication (linearization point).** Only after `fdatasync` returns success does the writer swap the immutable published root under a short publication lock and post success replies back to Asio. On any I/O or sync failure, the write path closes permanently, admitted requests receive `OUTCOME_UNKNOWN`, and no further appends occur.
+6. **Pinned reads and snapshots.** Read workers pin the current published generation under the publication lock, release the lock, and serve inline state or cached/disk blobs. The snapshot worker pins a metadata root at a WAL segment cut `S`, writes `VESTASNP` atomically, and lets the writer unlink sealed segments covered by `S`.
+
+---
+
+## How It Is Proven
+
+Killing a server with `kill -9` leaves the OS page cache intact, so tests pass even if every `fsync` is deleted. Vesta proves durability and recovery through four independent layers:
+
+- **CrashFs volatile-vs-durable fault injection:** Every persistence call routes through `vesta::fs::Fs`. `CrashFs` maintains separate volatile and durable byte/directory tables, dropping unsynced writes and directory entries at every append, sync, rename, publication, and reply boundary across deterministic seeds, checked against an independent acknowledged-plus-in-flight prefix oracle.
+- **LazyFS on WSL2 `ext4` + negative control (`VESTA_TEST_OMIT_SYNC=1`):** Nightly and release runs mount the data directory on FUSE-backed LazyFS to drop unsynced Linux page-cache writes on real POSIX syscalls. Before trusting any pass, a negative-control build compiled with `-DVESTA_TEST_OMIT_SYNC=ON` omits the batch `fdatasync` and verifies that `INV-1` fails.
+- **libFuzzer targets:** `wal_fuzz`, `frame_fuzz`, and `json_fuzz` fuzz the binary WAL codec, TCP framing, and strict JSON parser under ASan/UBSan (`scripts/fuzz/run_all.sh`).
+- **Sanitizers, static analysis, and syscall guard:** Every change builds and tests under GCC 14 Debug, Clang 19 ASan+UBSan, and Clang 19 TSan, gated by `clang-tidy`, `scripts/lint/vesta_lint.py`, and [`scripts/verify/syscall_guard.sh`](scripts/verify/syscall_guard.sh) (which fails the build if raw `fsync`, `fdatasync`, `rename`, `unlink`, or `pwrite` appears outside `src/fs/posix_fs.cpp`).
+
+### Executable Invariants (`INV-1`–`INV-16`)
+
+Every invariant is registered verbatim as a CTest target (see [`docs/invariants.md`](docs/invariants.md)):
+
+| CTest | Invariant | What It Verifies | Test File(s) |
+|---|---|---|---|
+| `INV-1` | Acknowledged durability | Crash at every append/sync/publish/reply boundary; group commit; negative control (`VESTA_TEST_OMIT_SYNC=1`); LazyFS clear-cache; recovery resync | `tests/crash/inv1_test.cpp`, `scripts/verify/negative_control.sh`, `scripts/crash/lazyfs_run.sh` |
+| `INV-2` | Publication and CAS | Concurrent CAS contention; stalled WAL sync never exposes staged state; unpublished conflicts never leak; TSan clean | `tests/crash/inv2_test.cpp`, `tests/crash/inv2_conflict_test.cpp` |
+| `INV-3` | Dependencies precede WAL | Exact CrashFs trace for segment creation, rotation seal, and blob persistence before WAL reference; unsynced dir-entry drop | `tests/unit/wal/segment_test.cpp`, `tests/crash/inv3_blob_test.cpp`, `tests/crash/inv3_rotation_test.cpp` |
+| `INV-4` | Fail closed on I/O errors | Short-write retry loop; `EIO`/`ENOSPC` on write, file sync, or dir sync closes write path permanently with no further append | `tests/crash/inv4_test.cpp` |
+| `INV-5` | Bounded retry identity | Concurrent duplicate `operation_id`, payload-reuse conflict (`OP_ID_REUSED`), window expiry (`entry_seq + R - 1`), crash, and snapshot | `tests/unit/storage/retry_table_test.cpp`, `tests/crash/inv5_snapshot_test.cpp` |
+| `INV-6` | Version and patch semantics | Ordered patches, checkpoint bind/drop, `K`-version pruning, tombstones, lifecycle hints, and overflow checks against reference model | `tests/unit/session/apply_test.cpp`, `tests/support/ref_model.cpp` |
+| `INV-7` | Wire and resource bounds | Golden binary fixtures, fragmented frames, strict JSON/base64/u64 parsing, pipelining, slow-consumer disconnect, and config cap checks | `tests/unit/net/net_codec_test.cpp`, `tests/unit/net/schema_test.cpp`, `tests/integration/limits_test.cpp`, `tests/fuzz/frame_fuzz.cpp`, `tests/fuzz/json_fuzz.cpp` |
+| `INV-8` | Codec integrity | WAL v1 segment header and record exact byte layout, CRC32C vector, bit-flip rejection, size-field flip, and sequence overflow | `tests/unit/wal/format_test.cpp`, `tests/fuzz/wal_fuzz.cpp` |
+| `INV-9` | Tail versus corruption | Active-EOF torn tail repaired from valid boundary; sealed-segment tear, bad CRC, zero-tail, missing blob/segment, or wrong epoch stops startup | `tests/crash/inv9_test.cpp` |
+| `INV-10` | Snapshot cut | Crash around segment rotation, `VESTASNP` write/sync/rename/dir-sync, and sealed WAL unlink; once-only replay from `S+1` | `tests/crash/inv10_test.cpp`, `tests/fuzz/snapshot_fuzz.cpp` |
+| `INV-11` | Reachability under GC | Concurrent dedup, commit, pinned read, checkpoint pruning, and snapshot transfer vs. mark-sweep GC under one gate | `tests/crash/inv11_test.cpp` |
+| `INV-12` | Tenant isolation & cache budgets | Constant-time `AUTH`, cross-tenant isolation, secret-free logs, counting-allocator arenas, LRU/GDSF/ARC/Retention/Prefetch, reload fidelity | `tests/integration/limits_test.cpp`, `tests/unit/cache/cache_test.cpp`, `tests/unit/cache/policy_ref_test.cpp`, `tests/unit/cache/arc_test.cpp`, `tests/unit/cache/retention_test.cpp` |
+| `INV-13` | Ordered replication *(v1.1)* | Primary sends only after local sync + publish; follower persists blobs before WAL records; cumulative durable ACKs | `tests/replication/inv13_test.cpp`, `tests/replication/inv13_follower_test.cpp` |
+| `INV-14` | Bounded catch-up *(v1.1)* | Byte-capped replication WAL retention and atomic snapshot + blob generation install for lagging followers | `tests/replication/inv14_test.cpp` |
+| `INV-15` | Fenced promotion *(v1.1)* | Manual fenced promotion with epoch advance, stale-epoch rejection, and former-primary rejoin from snapshot | `tests/replication/inv15_test.cpp`, `scripts/demo/failover.sh` |
+| `INV-16` | Ambiguous tools | Crash between recorded intent and result reconciles via idempotent SQLite ledger with a single charge | `tests/integration/inv16_test.py`, `scripts/demo/ambiguous_tool.py`, `scripts/demo/ledger.py`, `scripts/demo/retry.py` |
+
+---
+
+## Run It in 2 Commands
+
+Start Vesta in Docker on native Linux `ext4` and run the crash-commit drill:
+
+```bash
+docker compose up -d --build
+bash scripts/demo/crash_commit.sh
+```
+
+Add `--profile monitoring` to launch Prometheus and the 8-panel Grafana dashboard at `http://127.0.0.1:3000/d/vesta-overview`:
+
+```bash
+docker compose --profile monitoring up -d --build
+```
+
+### Build & Verify Locally with CMake Presets
+
+Vesta ships five `CMakePresets.json` presets (`debug`, `release`, `asan`, `tsan`, `fuzz`):
+
+```bash
+cmake --preset asan && cmake --build --preset asan
+ctest --preset asan --output-on-failure
+```
+
+Run the full scenario suite (S1–S6: crash commit, torn tail vs. corruption, ambiguous tool reconciliation, idempotent retry, and quick S3/S4 cache runs):
+
+```bash
+bash scripts/demo/all.sh
+```
+
+---
+
+## Tool Stack
+
+| Layer | Tool | Role in Vesta |
+|---|---|---|
+| Language | **C++23** | `std::expected`, `std::span`, `std::byteswap`, RAII ownership |
+| Compilers | **GCC 14**, **Clang 19** | Debug/Release builds on GCC 14; sanitizers, fuzzing, and tidy on Clang 19 |
+| Build System | **CMake / Ninja** | `CMakePresets.json` v8 presets shared identically by local builds and CI |
+| Networking | **Standalone Asio** | Header-only async TCP event loop with zero Boost dependency |
+| Hashing & Checksums | **OpenSSL SHA-256**, **google/crc32c** | Content-addressed blob digests, wire fingerprints, and WAL/snapshot CRC32C |
+| Unit & Microbenchmarks | **GoogleTest**, **Google Benchmark** | Invariant CTest suite (`INV-1`–`INV-16`) and commit-path throughput benchmarks |
+| Fuzzing | **libFuzzer** | Continuous fuzzing of WAL record decode, TCP framing, and strict JSON parsing |
+| Sanitizers & Static Analysis | **ASan / UBSan / TSan**, **clang-tidy** | Memory safety, undefined behavior, data-race detection, and static lint gates |
+| Durability Fault Injection | **CrashFs**, **LazyFS** | Deterministic in-process volatile-vs-durable model plus FUSE page-cache drops on `ext4` |
+| Observability | **Prometheus**, **Grafana** | `/metrics` exposition and 8-panel live dashboard (`vesta-overview`) |
+| Containers & CI | **Docker Compose**, **GitHub Actions** | Multi-stage non-root container stack, PR CI matrix, and nightly fuzz/bench runs |
+| Client SDK | **Python stdlib SDK** | Zero-dependency Python 3.11+ TCP client (`sdk/python/vesta`) with idempotent retries |
+| Demo Recordings | **VHS** | Reproducible terminal recordings from `demos/*.tape` to `assets/*.gif` |
+
+---
+
+## Results
+
+All numbers below are populated automatically by [`scripts/docs/fill_readme.py`](scripts/docs/fill_readme.py) from committed run artifacts under `benchmarks/results/<sha>/` (`summary.md`, `machine.txt`, and `lazyfs/summary.json`). No hand-typed numbers are permitted.
+
+<!-- VESTA_RESULTS:START -->
+*Status: pending benchmark and crash-suite artifacts (`benchmarks/results/<sha>/`). Run `scripts/bench/run.sh --grid`, `scripts/crash/lazyfs_run.sh`, and `python3 scripts/docs/fill_readme.py` to populate this section.*
+
+### Crash Durability
+
+| Suite | Scope / Seeds | Confirmed Writes Lost | Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | Median Recovery | Artifact |
+|---|---|---:|---|---:|---|
+| CrashFs (`INV-1`) | pending | pending | pending | pending | pending |
+| LazyFS on WSL2 `ext4` | pending | pending | pending | pending | pending |
+
+### Commit Throughput
+
+| Benchmark (`bench_commit`) | Batch Size | Throughput (records/s) | Syncs / Batch | Commit p50 | Commit p99 |
+|---|---:|---:|---:|---:|---:|
+| Group-commit WAL (`fdatasync`) | pending | pending | pending | pending | pending |
+
+### S3 / S4 1,000-Agent Cache Study (Cold Tier: Simulated via `DelayedFs`)
+
+*Note: Server, WAL, blobs, and cache arenas run real `vestad` code; the slow cold storage tier is **simulated** via `DelayedFs`, and agent lifecycles come from seeded synthetic traces (`scripts/bench/tracegen.py`). All grid cells—including losing cells—are preserved verbatim once generated.*
+
+| Policy | Budget % | Cold ms (Simulated) | Hit Rate | Byte Hit | Stall p50 ms | Stall p95 ms | Stall p99 ms | Wasted Prefetch B | Throughput ops/s | RSS MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `lru` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `gdsf` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `arc` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `retention` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+| `prefetch` | pending | pending | pending | pending | pending | pending | pending | pending | pending | pending |
+
+*Hardware & provenance: pending `benchmarks/results/<sha>/machine.txt` and `benchmarks/results/<sha>/raw.csv`.*
+<!-- VESTA_RESULTS:END -->
+
+---
+
+## Design Decisions
+
+Further context lives in the engineering narrative ([`docs/STORY.md`](docs/STORY.md)), the normative specification ([`docs/spec.md`](docs/spec.md)), and the executable invariant matrix ([`docs/invariants.md`](docs/invariants.md)).
+
+| ADR | Decision |
+|---|---|
+| [ADR-001](docs/adr/ADR-001.md) | Single-node v1 release boundary so local crash durability gates v1.1 replication |
+| [ADR-002](docs/adr/ADR-002.md) | Versioned patches and named checkpoints instead of full-session overwrites |
+| [ADR-003](docs/adr/ADR-003.md) | Bounded length-prefixed JSON wire framing for early admission checks and stdlib SDKs |
+| [ADR-004](docs/adr/ADR-004.md) | Complete CRC32C WAL records as commit units with group-commit `fdatasync` |
+| [ADR-005](docs/adr/ADR-005.md) | Single WAL writer, post-sync publication as linearization point, fail-closed on I/O error |
+| [ADR-006](docs/adr/ADR-006.md) | Metadata snapshots (`VESTASNP`) cut at WAL segment boundaries for whole-segment GC |
+| [ADR-007](docs/adr/ADR-007.md) | Tenant-local SHA-256 content-addressed blobs and pinned mark-sweep GC under one gate |
+| [ADR-008](docs/adr/ADR-008.md) | WAL-sequence-bounded durable retry window (`entry_seq + R - 1`) for deterministic replay |
+| [ADR-009](docs/adr/ADR-009.md) | Per-tenant connect-time `AUTH` with constant-time token comparison and secret-free logs |
+| [ADR-010](docs/adr/ADR-010.md) | Primary-first durable replication ordering; follower persists blobs before WAL records |
+| [ADR-011](docs/adr/ADR-011.md) | Manual fenced promotion with epoch advancement and byte-capped catch-up history |
+| [ADR-012](docs/adr/ADR-012.md) | Simulated `CrashFs` unsynced-byte/dir loss plus FUSE-backed `LazyFS` and negative control |
+| [ADR-013](docs/adr/ADR-013.md) | Equal-budget paired-trace cache comparison charging full metadata and allocator overhead |
+| [ADR-014](docs/adr/ADR-014.md) | Mixed-model multi-agent work allocation with cross-family review on core storage paths |
+| [ADR-015](docs/adr/ADR-015.md) | Hand-written strict JSON parser rejecting duplicate keys, floats, unknown fields, and bad UTF-8 |
+| [ADR-016](docs/adr/ADR-016.md) | `CrashFs` zero-tail and non-prefix page-subset modes plus top-level `CrashPoint` boundary |
+
+---
+
+## Known Limits
+
+- **Single-node v1:** v1 runs on one Linux/WSL2 `ext4` host. v1.1 adds one primary and one follower with manual operator fencing; automatic failover and quorum consensus are out of scope.
+- **No exactly-once external tools:** Vesta cannot make an arbitrary third-party HTTP API transactional. It records durable intent and result steps and bounds mutation retries; callers still reconcile ambiguous tool executions against the external system or pass an idempotency key.
+- **Local hardware measurements:** All benchmarks and crash runs execute on a single laptop (WSL2 Ubuntu on native `ext4`). Results reflect that hardware and are paired with `machine.txt`.
+- **Simulated cold tier and synthetic agent traces:** In the S3/S4 cache study, `vestad`, WAL, blobs, and cache accounting are real, while the slow cold-tier latency (`DelayedFs`) and 1,000-agent lifecycle traces (`tracegen.py`) are simulated.
+
+---
+
+## How This Was Built
+
+Vesta was designed and owned by Aditya Kuranjekar as a systems-engineering build executed with a multi-agent workflow (see [ADR-014](docs/adr/ADR-014.md)). Public interfaces (`include/vesta/**`), binary wire/WAL fixtures (`tests/fixtures/`), and the specification (`docs/spec.md`) were frozen up front; coding agents implemented isolated worktree tasks against those contracts and executable invariants (`INV-1`–`INV-16`). Every merge was gated by sanitizers (ASan/UBSan/TSan), `clang-tidy`, `vesta_lint.py`, `syscall_guard.sh`, and cross-family diff review on core persistence code (`src/fs`, `src/wal`, `src/storage`). The owner designed the architecture and invariants, reviewed every core storage change, and maintains full walkthrough ownership of the codebase.
+
+---
 
 ## License
+
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
