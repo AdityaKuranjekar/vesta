@@ -25,6 +25,8 @@ PROTOCOL_VERSION = 1
 FRAME_KIND_REQUEST = 1
 FRAME_KIND_RESPONSE = 2
 MAX_U64 = (1 << 64) - 1
+MIN_I64 = -(1 << 63)
+MAX_I64 = (1 << 63) - 1
 DEFAULT_MAX_FRAME_BYTES = 16 * 1024 * 1024
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_MAX_RETRIES = 3
@@ -51,6 +53,26 @@ def decode_u64(value: Any) -> int:
     if parsed > MAX_U64:
         raise ProtocolError(f"u64 value exceeds uint64 max: {value!r}")
     return parsed
+
+
+def _validate_i64(value: int, field_name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{field_name} must be an integer")
+    if value < MIN_I64 or value > MAX_I64:
+        raise ValueError(f"{field_name} out of int64 range: {value}")
+    return value
+
+
+def _decode_timestamp_ms(value: Any, field_name: str) -> int:
+    if isinstance(value, bool):
+        raise ProtocolError(f"invalid {field_name}: {value!r}")
+    if isinstance(value, int):
+        if value < MIN_I64 or value > MAX_I64:
+            raise ProtocolError(f"{field_name} out of int64 range: {value!r}")
+        return value
+    if isinstance(value, str):
+        return decode_u64(value)
+    raise ProtocolError(f"invalid {field_name}: {value!r}")
 
 
 def encode_bytes(data: bytes | bytearray | memoryview) -> str:
@@ -152,6 +174,8 @@ def decode_frame(
         raise ProtocolError(f"invalid frame kind: {kind}")
     if expected_kind is not None and kind != expected_kind:
         raise ProtocolError(f"unexpected frame kind: {kind}")
+    if body_len == 0:
+        raise ProtocolError("empty frame body")
     if body_len > max_frame_bytes:
         raise ProtocolError(f"frame body length {body_len} exceeds limit {max_frame_bytes}")
     actual_len = len(frame_bytes) - HEADER_SIZE
@@ -272,6 +296,8 @@ class VestaClient:
                 raise ProtocolError(f"unsupported response version: {version}")
             if kind != FRAME_KIND_RESPONSE:
                 raise ProtocolError(f"unexpected response kind: {kind}")
+            if body_len == 0:
+                raise ProtocolError("empty response frame body")
             if body_len > self.max_frame_bytes:
                 raise ProtocolError(
                     f"response body length {body_len} exceeds max_frame_bytes {self.max_frame_bytes}"
@@ -280,7 +306,7 @@ class VestaClient:
         except OSError as exc:
             self.close()
             raise VestaConnectionError(f"socket error: {exc}") from exc
-        except VestaConnectionError:
+        except (VestaConnectionError, ProtocolError):
             self.close()
             raise
         if resp_req_id != expected_req_id:
@@ -494,7 +520,11 @@ class VestaClient:
             "lifecycle": lifecycle,
         }
         if expected_resume_at is not None:
-            payload["expected_resume_at"] = encode_u64(expected_resume_at)
+            if lifecycle != "WAITING_TOOL":
+                raise ValueError("expected_resume_at is only valid for WAITING_TOOL")
+            payload["expected_resume_at"] = _validate_i64(
+                expected_resume_at, "expected_resume_at"
+            )
         return self._send_mutation(payload, op_id)
 
     def get(
@@ -516,9 +546,11 @@ class VestaClient:
         if "version" in decoded:
             decoded["version"] = decode_u64(decoded["version"])
         if "updated_at" in decoded and decoded["updated_at"] is not None:
-            decoded["updated_at"] = decode_u64(decoded["updated_at"])
+            decoded["updated_at"] = _decode_timestamp_ms(decoded["updated_at"], "updated_at")
         if "expected_resume_at" in decoded and decoded["expected_resume_at"] is not None:
-            decoded["expected_resume_at"] = decode_u64(decoded["expected_resume_at"])
+            decoded["expected_resume_at"] = _decode_timestamp_ms(
+                decoded["expected_resume_at"], "expected_resume_at"
+            )
         if "state" in decoded and isinstance(decoded["state"], dict):
             state_out: dict[str, list[dict[str, Any]]] = {}
             for key, items in decoded["state"].items():
