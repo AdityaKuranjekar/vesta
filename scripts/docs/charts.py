@@ -111,6 +111,63 @@ def render_cache_hit(raw_csv, out_dir):
     return save(fig, out_dir, "cache_hit.png")
 
 
+def load_commit_bench(bench_json):
+    with open(bench_json, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    by_batch = defaultdict(list)
+    for row in data.get("benchmarks", []):
+        if row.get("run_type") != "iteration":
+            continue
+        name = row["name"]
+        if "queued_records:" not in name:
+            continue
+        batch = int(name.split("queued_records:")[1].split("/")[0])
+        by_batch[batch].append(float(row["records/s"]))
+    if not by_batch:
+        raise RuntimeError(f"{bench_json}: no BM_Commit iteration rows")
+    return by_batch, data.get("context", {})
+
+
+def median(values):
+    vals = sorted(values)
+    mid = len(vals) // 2
+    return vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
+
+
+def render_commit_throughput(bench_json, out_dir):
+    by_batch, host = load_commit_bench(bench_json)
+    batches = sorted(by_batch)
+    reps = len(by_batch[batches[0]])
+    fig, ax = plt.subplots(figsize=FIG_SIZE)
+    for i, b in enumerate(batches):
+        vals = by_batch[b]
+        med = median(vals)
+        ax.bar(i, med, width=0.5, color="none", edgecolor=ACCENT, linewidth=1.2)
+        ax.plot([i, i], [min(vals), max(vals)], color=MUTED, linewidth=0.8, zorder=2)
+        ax.scatter([i] * len(vals), vals, s=14, color=MUTED, zorder=3)
+        ax.text(i + 0.3, med, f"{med:,.0f}", va="center", fontsize=9, color=INK)
+    ax.set_xticks(range(len(batches)))
+    ax.set_xticklabels([f"{b} record{'s' if b > 1 else ''} per batch" for b in batches], fontsize=9)
+    ax.set_xlim(-0.6, len(batches) - 0.4)
+    ax.set_ylim(0, max(max(v) for v in by_batch.values()) * 1.15)
+    ax.set_ylabel("Committed records per second", color=INK, fontsize=9)
+    style_axes(ax)
+    ax.set_title("Commit throughput by batch size", loc="left", color=INK, fontsize=12)
+    cpus = host.get("num_cpus", "?")
+    mhz = host.get("mhz_per_cpu", "?")
+    fig.text(
+        0.01,
+        0.02,
+        f"bar: median of {reps} repetitions; dots: each repetition; line: min to max. "
+        f"{cpus} CPUs at {mhz} MHz, WSL2, Release build.",
+        fontsize=7,
+        color=MUTED,
+        ha="left",
+    )
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    return save(fig, out_dir, "commit_throughput.png")
+
+
 def load_crash_summary(summary_json):
     with open(summary_json, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -163,11 +220,14 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-csv", type=Path, help="cache sweep raw.csv (omit to skip cache chart)")
     parser.add_argument("--crash-summary", required=True, type=Path, help="lazyfs summary.json")
+    parser.add_argument("--commit-json", type=Path, help="bench_commit.json (omit to skip throughput chart)")
     parser.add_argument("--out", required=True, type=Path, help="output directory for PNGs")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
 
     written = []
+    if args.commit_json:
+        written.append(render_commit_throughput(args.commit_json, args.out))
     if args.cache_csv:
         written.append(render_cache_hit(args.cache_csv, args.out))
     written.append(render_proof_card(args.crash_summary, args.out))
