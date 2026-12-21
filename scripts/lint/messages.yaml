@@ -1,0 +1,79 @@
+VL001:
+  problem: "Comment other than the 3 allowed forms"
+  root_cause: "Comments go stale and aren't enforced."
+  fix: "If this explains what, rename/extract so the code says it. If it is a rule, add a lint rule or a test. If it is a decision, write an ADR and use // WHY(ADR-NNN)."
+
+VL002:
+  problem: "Direct persistence syscall outside src/fs/posix_fs.cpp"
+  root_cause: "Persistence must go through fs::Fs so CrashFs can model loss; a direct syscall makes INV-1 blind to this path."
+  fix: "Call File::sync_data or Fs::rename instead."
+
+VL003:
+  problem: "Discarded Status or Result"
+  root_cause: "An ignored I/O error turns a failed write into an acknowledged one."
+  fix: "Propagate it, or close the write path (D-06)."
+
+VL004:
+  problem: "catch (...) without rethrow or empty catch block"
+  root_cause: "Swallowed errors hide fail-closed bugs."
+  fix: "Catch the specific type and convert to Status."
+
+VL005:
+  problem: "Retry loop around sync_data or sync_all"
+  root_cause: "Linux may mark pages clean after EIO; a retried fsync can falsely succeed (Rebello et al., ATC '20)."
+  fix: "Fail closed instead."
+
+VL006:
+  problem: "Direct std::rand, time(nullptr), or system_clock::now() outside Clock"
+  root_cause: "Untestable time and randomness break seeded repro (D-10)."
+  fix: "Inject Clock& or seeded std::mt19937_64."
+
+VL007:
+  problem: "sleep_for or usleep in tests/"
+  root_cause: "Sleeps make flaky tests."
+  fix: "Use FakeClock or a CrashFs hook to reach the state deterministically."
+
+VL008:
+  problem: "Raw new/delete or malloc outside src/cache/arena.cpp"
+  root_cause: "Cache memory must go through the counting arena or CCH-01 accounting is wrong."
+  fix: "Use RAII (std::make_unique) or the counting arena."
+
+VL009:
+  problem: "Native struct memcpy or reinterpret_cast in src/wal or src/net"
+  root_cause: "On-disk and wire formats are byte-defined (spec.md)."
+  fix: "Encode with explicit LE/BE shifts so layout cannot depend on padding or endianness."
+
+VL010:
+  problem: "Edits to include/vesta/** or tests/fixtures/** on a worker branch"
+  root_cause: "Interfaces and fixtures are frozen (D-03)."
+  fix: "Stop and report BLOCKED with the failing case; the lead amends it with an ADR."
+
+VL011:
+  problem: "Test weakened (assertion removed/weakened, DISABLED_ prefix, or tolerance widened)"
+  root_cause: "Tests encode invariants."
+  fix: "Fix the code so the original assertion holds."
+
+VL012:
+  problem: "Log or metric call containing token, payload, or session_id"
+  root_cause: "Secrets and payloads must never reach logs (SEC-03)."
+  fix: "Log the tenant-dir id and sizes only."
+
+VL013:
+  problem: "Mutex held across Fs or File I/O call"
+  root_cause: "Disk I/O under the publication lock stalls every reader."
+  fix: "Stage, release the lock, then do I/O."
+
+VL014:
+  problem: "TODO, FIXME, or XXX marker in code"
+  root_cause: "TODOs are unenforced promises."
+  fix: "Open a task in ROADMAP (T###) or finish it now."
+
+VL015:
+  problem: "Function exceeds 60 lines or file exceeds 500 lines in src/"
+  root_cause: "Long units hide ordering bugs and cost agents tokens to read."
+  fix: "Extract named steps that mirror the spec's numbered list."
+
+VL016:
+  problem: "TEST suite/case not registered in tests/EXPECTED_TESTS.txt"
+  root_cause: "Unregistered tests never gate anything (R33)."
+  fix: "Ask L to register it in tests/EXPECTED_TESTS.txt."

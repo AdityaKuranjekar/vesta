@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MSG_FILE="${1:?missing commit message file}"
+
+SUBJECT="$(head -n 1 "$MSG_FILE")"
+if ! printf '%s\n' "$SUBJECT" | grep -Eq '^(T[0-9]{3}|ops|docs): '; then
+  echo "ERROR: commit subject must match '^(T[0-9]{3}|ops|docs): '" >&2
+  echo "  got: $SUBJECT" >&2
+  exit 1
+fi
+
+if grep -iEq '^(Co-Authored-By|Generated-by|Signed-off-by: .*(Claude|Anthropic|Codex|Gemini))' "$MSG_FILE"; then
+  echo "ERROR: AI attribution or disallowed trailer detected in commit message" >&2
+  exit 1
+fi
