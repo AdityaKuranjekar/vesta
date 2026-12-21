@@ -23,7 +23,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-14 cmake ninja-build ccache pkg-config
+          sudo apt-get install -y g++-14 libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -38,25 +38,22 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/debug/_deps
-          key: deps-debug-${{ hashFiles('CMakeLists.txt') }}
+          key: deps-debug-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
 
       - name: Configure
-        if: hashFiles('CMakeLists.txt') != ''
         env:
           CC: gcc-14
           CXX: g++-14
         run: cmake --preset debug -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        if: hashFiles('CMakeLists.txt') != ''
         run: cmake --build --preset debug
 
       - name: Test
-        if: hashFiles('CMakeLists.txt') != ''
         run: ctest --preset debug --output-on-failure
 
-  clang19-asan:
-    name: Clang 19 (asan)
+  gcc14-release:
+    name: GCC 14 (release)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +61,45 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 cmake ninja-build ccache pkg-config
+          sudo apt-get install -y g++-14 libssl-dev cmake ninja-build ccache pkg-config
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-gcc14-release-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-gcc14-release-${{ github.ref_name }}-
+            ccache-gcc14-release-
+
+      - name: Cache FetchContent (_deps)
+        uses: actions/cache@v4
+        with:
+          path: build/release/_deps
+          key: deps-release-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
+
+      - name: Configure
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: cmake --preset release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build --preset release
+
+      - name: Test
+        run: ctest --preset release --output-on-failure
+
+  clang19-asan:
+    name: Clang 19 (ASan + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -79,25 +114,22 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/asan/_deps
-          key: deps-asan-${{ hashFiles('CMakeLists.txt') }}
+          key: deps-asan-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
 
       - name: Configure
-        if: hashFiles('CMakeLists.txt') != ''
         env:
           CC: clang-19
           CXX: clang++-19
         run: cmake --preset asan -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        if: hashFiles('CMakeLists.txt') != ''
         run: cmake --build --preset asan
 
       - name: Test
-        if: hashFiles('CMakeLists.txt') != ''
         run: ctest --preset asan --output-on-failure
 
   clang19-tsan:
-    name: Clang 19 (tsan)
+    name: Clang 19 (TSan)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +137,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 cmake ninja-build ccache pkg-config
+          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -120,25 +152,56 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/tsan/_deps
-          key: deps-tsan-${{ hashFiles('CMakeLists.txt') }}
+          key: deps-tsan-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
 
       - name: Configure
-        if: hashFiles('CMakeLists.txt') != ''
         env:
           CC: clang-19
           CXX: clang++-19
         run: cmake --preset tsan -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        if: hashFiles('CMakeLists.txt') != ''
         run: cmake --build --preset tsan
 
       - name: Test
-        if: hashFiles('CMakeLists.txt') != ''
         run: ctest --preset tsan --output-on-failure
 
+  clang19-tidy:
+    name: Clang 19 (clang-tidy)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 clang-tidy-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build pkg-config
+
+      - name: Cache FetchContent (_deps)
+        uses: actions/cache@v4
+        with:
+          path: build/asan/_deps
+          key: deps-asan-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
+
+      - name: Configure compile_commands.json (asan)
+        env:
+          CC: clang-19
+          CXX: clang++-19
+        run: cmake --preset asan
+
+      - name: Run clang-tidy-19 diff check
+        run: |
+          clang-tidy-19 --version
+          test -f build/asan/compile_commands.json
+          if ! git rev-parse --verify -q main >/dev/null && git rev-parse --verify -q origin/main >/dev/null; then
+            git branch -f main origin/main
+          fi
+          bash scripts/verify/tidy_diff.sh
+
   clang19-fuzz:
-    name: Clang 19 (fuzz)
+    name: Clang 19 (fuzz smoke)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -146,7 +209,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 cmake ninja-build ccache pkg-config
+          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -161,31 +224,22 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/fuzz/_deps
-          key: deps-fuzz-${{ hashFiles('CMakeLists.txt') }}
+          key: deps-fuzz-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
 
       - name: Configure
-        if: hashFiles('CMakeLists.txt') != ''
         env:
           CC: clang-19
           CXX: clang++-19
         run: cmake --preset fuzz -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        if: hashFiles('CMakeLists.txt') != ''
         run: cmake --build --preset fuzz
 
-      - name: Run fuzzers (60s each if built)
-        if: hashFiles('CMakeLists.txt') != ''
-        run: |
-          for f in build/fuzz/fuzz_* build/fuzz/tests/fuzz_*; do
-            if [ -x "$f" ] && [ -f "$f" ]; then
-              echo "Running $f for 60s..."
-              "$f" -max_total_time=60
-            fi
-          done
+      - name: Run fuzz smoke (15s each with seed corpora)
+        run: bash scripts/fuzz/run_all.sh 15
 
-  python-sdk:
-    name: Python SDK
+  python-and-static:
+    name: Python & Static Checks
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -194,44 +248,83 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install and test Python SDK
-        run: |
-          if [ -f sdk/python/pyproject.toml ]; then
-            python -m pip install --upgrade pip
-            python -m pip install -e "sdk/python[dev]" || python -m pip install -e sdk/python
-            if [ -d sdk/python/tests ]; then
-              pytest sdk/python/tests
-            fi
-          else
-            echo "sdk/python/pyproject.toml not present yet; skipping"
-          fi
+      - name: Python SDK unit tests
+        run: python3 -m unittest discover -s sdk/python
+
+      - name: Benchmark tracegen tests
+        run: python3 -m unittest scripts/bench/test_tracegen.py
+
+      - name: Demo unit tests
+        run: python3 -m unittest scripts/demo/test_demo.py
+
+      - name: Golden fixture verification
+        run: python3 tests/fixtures/gen.py --check
+
+      - name: Grafana and Prometheus static validation
+        env:
+          VESTA_STATIC_ONLY: "1"
+        run: bash scripts/verify/grafana_smoke.sh
+
+      - name: VHS demo tape validation
+        run: bash scripts/demo/record_all.sh --check
+
+      - name: CI workflow and badges check
+        run: python3 scripts/verify/ci_workflow_check.py
 
   guards:
-    name: Guards (syscall_guard + format)
+    name: Guards (syscall_guard + lint + format)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install clang-format
+      - name: Install clang-format-19
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-format-19
 
-      - name: Run vesta_lint (syscall_guard)
+      - name: Run syscall_guard
         run: |
-          if [ -f scripts/lint/vesta_lint.py ]; then
-            python3 scripts/lint/vesta_lint.py
+          bash scripts/verify/syscall_guard.sh
+          bash scripts/verify/syscall_guard.sh --selftest
+
+      - name: Run vesta_lint selftest
+        run: python3 scripts/lint/vesta_lint.py --selftest
+
+      - name: Check PR-scoped C++ formatting
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            base="$PR_BASE_SHA"
+          elif [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            base="$PUSH_BEFORE_SHA"
+          elif git rev-parse --verify -q HEAD~1 >/dev/null; then
+            base="HEAD~1"
           fi
 
-      - name: Check formatting
-        run: |
-          files=$(git ls-files '*.cpp' '*.hpp' '*.cc' '*.h')
-          if [ -n "$files" ]; then
-            clang-format-19 --dry-run --Werror $files
-          else
-            echo "No C/C++ files to format-check yet"
+          if [ -z "$base" ]; then
+            echo "No base revision for scoped format check; skipping"
+            exit 0
           fi
+
+          mapfile -t files < <(
+            git diff --name-only --diff-filter=ACMR "$base"...HEAD -- '*.cpp' '*.hpp' '*.cc' '*.h' \
+              | grep -vE '^scripts/lint/cases/' \
+              | while IFS= read -r f; do [ -f "$f" ] && echo "$f"; done
+          )
+
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No changed C/C++ files to format-check"
+            exit 0
+          fi
+
+          clang-format-19 --dry-run --Werror "${files[@]}"

@@ -18,16 +18,23 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 cmake ninja-build ccache pkg-config
+          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-nightly-fuzz-${{ github.sha }}
+          restore-keys: |
+            ccache-nightly-fuzz-
 
       - name: Cache FetchContent (_deps)
         uses: actions/cache@v4
         with:
           path: build/fuzz/_deps
-          key: deps-fuzz-${{ hashFiles('CMakeLists.txt') }}
+          key: deps-fuzz-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
 
       - name: Configure and build fuzz preset
-        if: hashFiles('CMakeLists.txt') != ''
         env:
           CC: clang-19
           CXX: clang++-19
@@ -35,15 +42,16 @@ jobs:
           cmake --preset fuzz -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build --preset fuzz
 
-      - name: Run fuzzers (30 min each)
-        if: hashFiles('CMakeLists.txt') != ''
-        run: |
-          for f in build/fuzz/fuzz_* build/fuzz/tests/fuzz_*; do
-            if [ -x "$f" ] && [ -f "$f" ]; then
-              echo "Running $f for 1800s..."
-              "$f" -max_total_time=1800
-            fi
-          done
+      - name: Run fuzzers (1800s each with seed corpora)
+        run: bash scripts/fuzz/run_all.sh 1800
+
+      - name: Upload fuzz crash artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: tests/fuzz/crashes
+          if-no-files-found: ignore
 
   release-bench:
     name: Release Benchmarks (--quick)
@@ -54,16 +62,23 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-14 cmake ninja-build ccache pkg-config
+          sudo apt-get install -y g++-14 libssl-dev cmake ninja-build ccache pkg-config
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-nightly-release-${{ github.sha }}
+          restore-keys: |
+            ccache-nightly-release-
 
       - name: Cache FetchContent (_deps)
         uses: actions/cache@v4
         with:
           path: build/release/_deps
-          key: deps-release-${{ hashFiles('CMakeLists.txt') }}
+          key: deps-release-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
 
       - name: Configure and build release preset
-        if: hashFiles('CMakeLists.txt') != ''
         env:
           CC: gcc-14
           CXX: g++-14
@@ -72,9 +87,8 @@ jobs:
           cmake --build --preset release
 
       - name: Run benchmarks (--quick)
-        if: hashFiles('CMakeLists.txt') != ''
         run: |
-          for b in build/release/bench_* build/release/benchmarks/bench_*; do
+          for b in build/release/bench_* build/release/benchmarks/bench_* build/release/benchmarks/vesta_bench; do
             if [ -x "$b" ] && [ -f "$b" ]; then
               echo "Running $b --quick..."
               "$b" --quick
