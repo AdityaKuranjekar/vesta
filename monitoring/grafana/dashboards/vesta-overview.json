@@ -29,22 +29,44 @@
       }
     ]
   },
+  "description": "Operational overview of vestad: WAL commit latency, group-commit fsync batching, mutation queue pressure, write-path health, recovery duration, per-tenant cache occupancy vs reserved quota, resume stall latency, and wasted prefetch bytes.",
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
   "id": null,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "vesta"
+      ],
+      "targetBlank": false,
+      "title": "Vesta Dashboards",
+      "type": "dashboards"
+    }
+  ],
   "panels": [
     {
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "End-to-end durable commit latency (p50 and p99) measured across WAL append, fdatasync, and index publication from vesta_commit_latency_seconds_bucket.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
           "unit": "s"
         },
         "overrides": []
@@ -58,7 +80,11 @@
       "id": 1,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
@@ -94,11 +120,19 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Number of WAL records amortized per group-commit fdatasync batch from vesta_fsync_batch_records.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -112,7 +146,11 @@
       "id": 2,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "mean"
+          ],
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
@@ -139,11 +177,19 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Bounded mutation queue depth (items on left axis) and queued payload bytes (right axis) from vesta_queue_depth and vesta_queue_bytes.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
           "unit": "short"
         },
         "overrides": [
@@ -174,7 +220,11 @@
       "id": 3,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
@@ -202,7 +252,7 @@
           "refId": "B"
         }
       ],
-      "title": "Queue Depth",
+      "title": "Queue Depth & Bytes",
       "type": "timeseries"
     },
     {
@@ -210,6 +260,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Fail-closed write path status from vesta_write_path_open (1 = OPEN, 0 = CLOSED after a persistence error).",
       "fieldConfig": {
         "defaults": {
           "mappings": [
@@ -285,6 +336,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Duration of the most recent startup snapshot load and WAL replay from vesta_recovery_seconds.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -351,11 +403,19 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Per-tenant charged cache occupancy vs reserved arena quota from vesta_cache_bytes{kind=\"occupied\"|\"reserved\"}.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
           "unit": "bytes"
         },
         "overrides": []
@@ -369,7 +429,11 @@
       "id": 6,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
@@ -397,7 +461,7 @@
           "refId": "B"
         }
       ],
-      "title": "Cache Occupancy vs Quota per Tenant",
+      "title": "Cache Occupancy vs Reserved per Tenant",
       "type": "timeseries"
     },
     {
@@ -405,11 +469,19 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "95th-percentile foreground reload stall latency when resuming a paused session from vesta_resume_stall_seconds_bucket.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
           "unit": "s"
         },
         "overrides": []
@@ -423,7 +495,11 @@
       "id": 7,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
@@ -450,11 +526,19 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Rate of prefetched blob bytes evicted or invalidated before any foreground read from vesta_prefetch_wasted_bytes_total.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
           "unit": "Bps"
         },
         "overrides": []
@@ -468,7 +552,11 @@
       "id": 8,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
@@ -495,7 +583,8 @@
   "schemaVersion": 39,
   "style": "dark",
   "tags": [
-    "vesta"
+    "vesta",
+    "overview"
   ],
   "templating": {
     "list": []
@@ -508,5 +597,5 @@
   "timezone": "utc",
   "title": "Vesta Overview",
   "uid": "vesta-overview",
-  "version": 1
+  "version": 2
 }

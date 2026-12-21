@@ -1,0 +1,68 @@
+groups:
+  - name: vesta_recording_rules
+    interval: 5s
+    rules:
+      - record: vesta:commit_latency:p50
+        expr: histogram_quantile(0.50, sum by (le) (rate(vesta_commit_latency_seconds_bucket[1m])))
+
+      - record: vesta:commit_latency:p99
+        expr: histogram_quantile(0.99, sum by (le) (rate(vesta_commit_latency_seconds_bucket[1m])))
+
+      - record: vesta:resume_stall:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(vesta_resume_stall_seconds_bucket[1m])))
+
+      - record: vesta:cache_utilization_ratio
+        expr: vesta_cache_bytes{kind="occupied"} / clamp_min(vesta_cache_bytes{kind="reserved"}, 1)
+
+  - name: vesta_alerts
+    interval: 5s
+    rules:
+      - alert: VestaWritePathClosed
+        expr: vesta_write_path_open == 0
+        for: 0s
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: "Vesta write path is closed"
+          description: "vesta_write_path_open dropped to 0 on {{ $labels.instance }}. The server failed closed after a persistence error and is rejecting new mutations."
+
+      - alert: VestaCommitLatencyHigh
+        expr: vesta:commit_latency:p99 > 0.1
+        for: 1m
+        labels:
+          severity: warning
+          component: wal
+        annotations:
+          summary: "Vesta p99 commit latency exceeds 100ms"
+          description: "Commit latency p99 has been above 100ms for 1m (current value: {{ $value }}s)."
+
+      - alert: VestaQueueBackpressure
+        expr: vesta_queue_depth > 512 or vesta_queue_bytes > 67108864
+        for: 30s
+        labels:
+          severity: warning
+          component: writer
+        annotations:
+          summary: "Vesta mutation queue under backpressure"
+          description: "Mutation queue depth exceeded 512 items or 64 MiB for 30s on {{ $labels.instance }}."
+
+      - alert: VestaRecoverySlow
+        expr: vesta_recovery_seconds > 5
+        for: 0s
+        labels:
+          severity: warning
+          component: recovery
+        annotations:
+          summary: "Vesta startup recovery exceeded 5s"
+          description: "Last WAL/snapshot recovery took {{ $value }}s on {{ $labels.instance }}."
+
+      - alert: VestaCacheQuotaNearLimit
+        expr: vesta:cache_utilization_ratio > 0.9
+        for: 2m
+        labels:
+          severity: warning
+          component: cache
+        annotations:
+          summary: "Tenant cache utilization above 90%"
+          description: "Tenant {{ $labels.tenant }} occupied/reserved cache ratio has exceeded 90% for 2m (current ratio: {{ $value }})."
