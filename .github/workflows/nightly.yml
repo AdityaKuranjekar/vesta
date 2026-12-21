@@ -1,0 +1,90 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+
+jobs:
+  fuzz-nightly:
+    name: Nightly Fuzz (30 min each)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 lld-19 cmake ninja-build ccache pkg-config
+
+      - name: Cache FetchContent (_deps)
+        uses: actions/cache@v4
+        with:
+          path: build/fuzz/_deps
+          key: deps-fuzz-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure and build fuzz preset
+        if: hashFiles('CMakeLists.txt') != ''
+        env:
+          CC: clang-19
+          CXX: clang++-19
+        run: |
+          cmake --preset fuzz -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build --preset fuzz
+
+      - name: Run fuzzers (30 min each)
+        if: hashFiles('CMakeLists.txt') != ''
+        run: |
+          for f in build/fuzz/fuzz_* build/fuzz/tests/fuzz_*; do
+            if [ -x "$f" ] && [ -f "$f" ]; then
+              echo "Running $f for 1800s..."
+              "$f" -max_total_time=1800
+            fi
+          done
+
+  release-bench:
+    name: Release Benchmarks (--quick)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 cmake ninja-build ccache pkg-config
+
+      - name: Cache FetchContent (_deps)
+        uses: actions/cache@v4
+        with:
+          path: build/release/_deps
+          key: deps-release-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure and build release preset
+        if: hashFiles('CMakeLists.txt') != ''
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          cmake --preset release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build --preset release
+
+      - name: Run benchmarks (--quick)
+        if: hashFiles('CMakeLists.txt') != ''
+        run: |
+          for b in build/release/bench_* build/release/benchmarks/bench_*; do
+            if [ -x "$b" ] && [ -f "$b" ]; then
+              echo "Running $b --quick..."
+              "$b" --quick
+            fi
+          done
+
+  lazyfs-note:
+    name: LazyFS (local-only)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Skip LazyFS on GitHub Actions
+        run: |
+          echo "LazyFS fault-injection suite is local-only: skipped on GitHub Actions because FUSE is unavailable on standard hosted runners."
