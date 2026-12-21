@@ -1,0 +1,2 @@
+add_executable(vesta_embedded_example cpp/embedded_engine.cpp)
+target_link_libraries(vesta_embedded_example PRIVATE vesta_warnings vesta_storage vesta_session vesta_fs vesta_metrics Threads::Threads)
