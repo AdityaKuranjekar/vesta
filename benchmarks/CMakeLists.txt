@@ -1,3 +1,9 @@
+add_executable(bench_commit bench_commit.cpp)
+set_target_properties(bench_commit PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+target_link_libraries(bench_commit PRIVATE
+  vesta_warnings vesta_storage vesta_session vesta_fs vesta_metrics
+  benchmark::benchmark_main Threads::Threads)
+
 file(GLOB_RECURSE vesta_bench_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_bench.cpp)
 if(vesta_bench_sources)
   add_executable(vesta_bench ${vesta_bench_sources})
