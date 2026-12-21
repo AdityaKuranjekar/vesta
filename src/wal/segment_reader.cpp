@@ -68,7 +68,7 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
     const auto end = digits.data() + digits.size();
     const auto parsed = std::from_chars(digits.data(), end, first_seq);
     if (parsed.ec != std::errc{} || parsed.ptr != end || first_seq == 0 || digits.front() == '0') {
-      return make_error(Code::kCorruption, name + ": invalid WAL segment name");
+      return make_error(Code::kCorruption, "segment=" + name + ": invalid WAL segment name");
     }
     if (first_seq >= from_seq) {
       segments.emplace_back(first_seq, name);
@@ -76,7 +76,8 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
   }
   if (segments.empty()) {
     const auto path = std::filesystem::path(directory) / (std::to_string(from_seq) + ".wal");
-    return make_error(Code::kCorruption, path.string() + ": missing required WAL segment");
+    return make_error(Code::kCorruption,
+                      "segment=" + path.string() + ": missing required WAL segment");
   }
   std::ranges::sort(segments);
 
@@ -87,7 +88,7 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
     const bool final = name == segments.back().second;
     const auto path = (std::filesystem::path(directory) / name).string();
     if (first_seq != next_seq) {
-      return make_error(Code::kCorruption, path + ": discontinuous WAL segment");
+      return make_error(Code::kCorruption, "segment=" + path + ": discontinuous WAL segment");
     }
     auto file = fs.open(path, fs::OpenMode::kRead);
     if (!file) {
@@ -99,7 +100,7 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
     }
     std::array<std::byte, kSegHeaderLen> header_bytes{};
     if (*size < header_bytes.size()) {
-      return make_error(Code::kCorruption, path + ": short WAL segment header");
+      return make_error(Code::kCorruption, "segment=" + path + ": short WAL segment header");
     }
     if (auto status = read_exact(**file, 0, header_bytes); !status.ok()) {
       return std::unexpected(status);
@@ -107,7 +108,7 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
     const auto header = decode_segment_header(header_bytes);
     if (!header || header->first_seq != first_seq || header->epoch != expect_epoch ||
         header->store_uuid != uuid) {
-      return make_error(Code::kCorruption, path + ": invalid WAL segment header");
+      return make_error(Code::kCorruption, "segment=" + path + ": invalid WAL segment header");
     }
 
     uint64_t offset = kSegHeaderLen;
@@ -124,7 +125,7 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
         break;
       }
       if (record->outcome != DecodeOutcome::kOk) {
-        return make_error(Code::kCorruption, path + ": invalid WAL record");
+        return make_error(Code::kCorruption, "segment=" + path + ": invalid WAL record");
       }
       if (auto status = visitor(record->hdr, record->payload); !status.ok()) {
         return std::unexpected(status);
