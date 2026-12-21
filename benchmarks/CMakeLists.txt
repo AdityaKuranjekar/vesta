@@ -1,0 +1,5 @@
+file(GLOB_RECURSE vesta_bench_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_bench.cpp)
+if(vesta_bench_sources)
+  add_executable(vesta_bench ${vesta_bench_sources})
+  target_link_libraries(vesta_bench PRIVATE vesta_warnings vesta_storage vesta_wal vesta_fs benchmark::benchmark_main)
+endif()
