@@ -7,6 +7,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace vesta::cache {
@@ -15,9 +16,12 @@ namespace detail {
 std::size_t allocation_charge(std::size_t bytes, std::size_t alignment);
 std::unique_ptr<std::pmr::memory_resource> make_arena(uint64_t quota);
 uint64_t occupied(const std::pmr::memory_resource& arena);
+bool set_prefetch_fill(bool active);
 }
 
 namespace {
+
+thread_local bool prefetch_fill_active = false;
 
 struct EntryKey {
   std::string_view session;
@@ -53,8 +57,13 @@ struct Tenant {
   Entries entries;
   std::unique_ptr<CachePolicy> policy;
   CacheStats stats;
+  std::map<Key, uint64_t> prefetched;
 };
 
+}
+
+bool detail::set_prefetch_fill(bool active) {
+  return std::exchange(prefetch_fill_active, active);
 }
 
 struct Cache::Impl {
@@ -83,11 +92,7 @@ struct Cache::Impl {
   const uint64_t node_charge = entry_node_charge();
 };
 
-struct Prefetcher::Impl {};
-
 std::unique_ptr<CachePolicy> make_arc(uint64_t) { unimplemented("make_arc"); }
-std::unique_ptr<CachePolicy> make_retention(RetentionParams) { unimplemented("make_retention"); }
-std::unique_ptr<CachePolicy> make_prefetch(RetentionParams) { unimplemented("make_prefetch"); }
 
 Cache::Cache(CacheConfig config, PolicyFactory policy, Loader loader, CostModel cost, Clock& clock)
     : impl_(std::make_unique<Impl>(std::move(config), std::move(policy),
@@ -97,18 +102,22 @@ Cache::~Cache() = default;
 
 Result<std::shared_ptr<const std::string>> Cache::get(const Key& key) {
   const auto lookup = entry_key(key);
+  const bool filling = prefetch_fill_active;
   std::unique_lock lock(impl_->mutex);
   const auto tenant_it = impl_->tenants.find(key.tenant);
   Tenant* tenant = tenant_it == impl_->tenants.end() ? nullptr : &tenant_it->second;
   if (tenant) {
     if (auto found = tenant->entries.find(lookup); found != tenant->entries.end()) {
-      ++tenant->stats.hits;
-      tenant->policy->on_hit(key);
+      if (!filling) {
+        ++tenant->stats.hits;
+        tenant->policy->on_hit(key);
+        tenant->prefetched.erase(key);
+      }
       const auto& bytes = found->second;
       return std::make_shared<const std::string>(bytes.data() + lookup.session.size(),
                                                  bytes.size() - lookup.session.size() - 1);
     }
-    ++tenant->stats.misses;
+    if (!filling) ++tenant->stats.misses;
   }
 
   lock.unlock();
@@ -144,6 +153,10 @@ Result<std::shared_ptr<const std::string>> Cache::get(const Key& key) {
       return result;
     }
     tenant->policy->on_erase(*victim);
+    if (const auto unused = tenant->prefetched.find(*victim); unused != tenant->prefetched.end()) {
+      tenant->stats.wasted_prefetch += unused->second;
+      tenant->prefetched.erase(unused);
+    }
     tenant->entries.erase(found);
     ++tenant->stats.evictions;
   }
@@ -159,6 +172,7 @@ Result<std::shared_ptr<const std::string>> Cache::get(const Key& key) {
     tenant->entries.erase(inserted);
     throw;
   }
+  if (filling) tenant->prefetched.emplace(key, result->size());
   return result;
 }
 
@@ -179,15 +193,5 @@ CacheStats Cache::stats(const std::string& tenant) const {
   stats.occupied = detail::occupied(*found->second.arena);
   return stats;
 }
-
-Prefetcher::Prefetcher(Cache&, Clock&) : impl_(std::make_unique<Impl>()) {
-  unimplemented("Prefetcher");
-}
-Prefetcher::~Prefetcher() = default;
-void Prefetcher::schedule(const Key&, int64_t) { unimplemented("Prefetcher::schedule"); }
-void Prefetcher::cancel(const std::string&, const std::string&) {
-  unimplemented("Prefetcher::cancel");
-}
-void Prefetcher::stop() { unimplemented("Prefetcher::stop"); }
 
 }
