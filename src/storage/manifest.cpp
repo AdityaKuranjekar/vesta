@@ -1,6 +1,6 @@
 // manifest: durable store identity and replay settings
 // SPEC: spec.md#snapshot-and-recovery
-#include "vesta/storage/manifest.h"
+#include "manifest.h"
 
 #include <filesystem>
 #include <functional>
@@ -202,17 +202,25 @@ Status publish_manifest(fs::Fs& fs, const std::string& dir, const Manifest& mani
 }
 
 Status format_store(fs::Fs& fs, const std::string& dir, std::array<std::byte, 16> uuid) {
+  return format_store(fs, dir, uuid, ManifestSettings{});
+}
+
+Status format_store(fs::Fs& fs, const std::string& dir, std::array<std::byte, 16> uuid,
+                    const ManifestSettings& settings) {
   auto store_path = std::filesystem::path(dir.empty() ? "." : dir).lexically_normal();
   if (store_path.filename().empty() && store_path.has_relative_path()) {
     store_path = store_path.parent_path();
   }
   const auto store = store_path.string();
-  auto contents = fs.list(store);
-  if (!contents) {
-    if (contents.error().code != Code::kNotFound) return contents.error();
-    if (auto created = fs.mkdir(store); !created.ok()) return created;
-  } else if (!contents->empty()) {
-    return make_status(Code::kAlreadyExists, "store directory is not empty");
+  const auto exists = fs.exists(store);
+  if (!exists) return exists.error();
+  if (*exists) {
+    const auto contents = fs.list(store);
+    if (!contents) return contents.error();
+    if (!contents->empty())
+      return make_status(Code::kAlreadyExists, "store directory is not empty");
+  } else if (auto created = fs.mkdir(store); !created.ok()) {
+    return created;
   }
   auto parent = store_path.parent_path();
   if (parent.empty()) parent = ".";
@@ -229,7 +237,7 @@ Status format_store(fs::Fs& fs, const std::string& dir, std::array<std::byte, 16
   if (!active) return active.error();
   Manifest manifest;
   manifest.uuid = uuid;
+  manifest.settings = settings;
   return Manifest::publish(fs, store, manifest);
 }
-
 }
