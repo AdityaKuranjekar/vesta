@@ -100,6 +100,10 @@ Cache::Cache(CacheConfig config, PolicyFactory policy, Loader loader, CostModel 
 Cache::~Cache() = default;
 
 Result<std::shared_ptr<const std::string>> Cache::get(const Key& key) {
+  return get(key, impl_->loader);
+}
+
+Result<std::shared_ptr<const std::string>> Cache::get(const Key& key, const Loader& loader) {
   const auto lookup = entry_key(key);
   const bool filling = prefetch_fill_active;
   std::unique_lock lock(impl_->mutex);
@@ -120,7 +124,8 @@ Result<std::shared_ptr<const std::string>> Cache::get(const Key& key) {
   }
 
   lock.unlock();
-  auto loaded = impl_->loader(key);
+  if (!loader) return make_error(Code::kUnavailable);
+  auto loaded = loader(key);
   if (!loaded) {
     return std::unexpected(loaded.error());
   }

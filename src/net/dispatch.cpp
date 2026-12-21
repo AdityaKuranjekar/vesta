@@ -1,6 +1,4 @@
 // dispatch: translate validated tenant-bound operations into engine calls
-#include <limits>
-
 #include "net/gateway.h"
 
 namespace vesta::net {
@@ -48,9 +46,10 @@ std::string stats_json(const storage::Stats& stats, const cache::CacheStats& cac
 }
 
 Dispatch engine_dispatch(storage::Engine& engine, cache::Cache* cache, const Config& config) {
-  return [&engine, cache, limits = config.limits](Op op, const JsonValue& request,
-                                                  const std::string& tenant, std::string_view raw,
-                                                  Reply reply) {
+  return [&engine, cache, limits = config.limits,
+          hint_ttl_ms = config.wire.hint_ttl_ms](Op op, const JsonValue& request,
+                                               const std::string& tenant, std::string_view raw,
+                                               Reply reply) {
     switch (op) {
       case Op::kHealth:
         reply(encode_health(engine.write_path_open()));
@@ -67,23 +66,9 @@ Dispatch engine_dispatch(storage::Engine& engine, cache::Cache* cache, const Con
         reply(got ? encode_get_ok(*got) : wire_error(got.error()));
         return;
       }
-      case Op::kGetBlob: {
-        const auto item = number(request, "item_index");
-        const auto length = number(request, "length");
-        if (item > std::numeric_limits<uint32_t>::max()) {
-          reply(wire_error(make_status(Code::kInvalidArgument)));
-          return;
-        }
-        if (length > limits.blob_chunk_bytes) {
-          reply(wire_error(make_status(Code::kLimitExceeded)));
-          return;
-        }
-        auto got = engine.get_blob(tenant, request.get("session_id")->as_string(),
-                                   number(request, "version"), request.get("key")->as_string(),
-                                   static_cast<uint32_t>(item), number(request, "offset"), length);
-        reply(got ? encode_blob_slice(*got) : wire_error(got.error()));
+      case Op::kGetBlob:
+        reply(dispatch_blob(engine, cache, limits, request, tenant));
         return;
-      }
       case Op::kAuth:
         reply(wire_error(make_status(Code::kInvalidArgument)));
         return;
@@ -100,7 +85,14 @@ Dispatch engine_dispatch(storage::Engine& engine, cache::Cache* cache, const Con
       reply(wire_error(make_status(Code::kUnavailable)));
       return;
     }
-    engine.submit(std::move(*mutation), [reply = std::move(reply)](auto result) {
+    const bool update_hint = cache && op != Op::kCreate;
+    auto session_id = update_hint ? mutation->session : std::string{};
+    engine.submit(std::move(*mutation),
+                  [&engine, cache, tenant, session_id = std::move(session_id), update_hint,
+                   hint_ttl_ms, reply = std::move(reply)](auto result) {
+      if (result && update_hint) {
+        dispatch_hint(engine, *cache, tenant, session_id, result->version, hint_ttl_ms);
+      }
       reply(result ? encode_mutation_ok(*result) : wire_error(result.error(), true));
     });
   };

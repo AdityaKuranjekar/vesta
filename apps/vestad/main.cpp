@@ -18,6 +18,10 @@ int main(int argc, char** argv) {
     vesta::RealClock clock;
     settings.storage.clock = &clock;
     auto fs = vesta::fs::make_posix_fs();
+    const vesta::cache::RetentionParams retention{.hint_ttl_ms = settings.network.wire.hint_ttl_ms};
+    vesta::cache::Cache cache(
+        std::move(settings.cache), [retention] { return vesta::cache::make_retention(retention); },
+        {}, {}, clock);
     auto opened = vesta::storage::Engine::open(*fs, settings.storage);
     if (!opened) {
       std::cerr << "vestad: storage startup failed (" << vesta::code_name(opened.error().code)
@@ -25,7 +29,7 @@ int main(int argc, char** argv) {
       return 1;
     }
     auto& engine = **opened;
-    auto dispatch = vesta::net::engine_dispatch(engine, nullptr, settings.network);
+    auto dispatch = vesta::net::engine_dispatch(engine, &cache, settings.network);
     vesta::net::Gateway server(std::move(settings.network), std::move(dispatch), clock);
     vesta::metrics::Registry registry;
     asio::io_context management;
