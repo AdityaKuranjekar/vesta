@@ -18,6 +18,5 @@ Result<std::string> Engine::read_blob_for_cache(const std::string&,
 }
 Status Engine::snapshot_now() { unimplemented("Engine::snapshot_now"); }
 Stats Engine::stats(const std::string&) const { unimplemented("Engine::stats"); }
-std::shared_ptr<const Root> Engine::root() const { unimplemented("Engine::root"); }
 
-}  // namespace vesta::storage
+}
