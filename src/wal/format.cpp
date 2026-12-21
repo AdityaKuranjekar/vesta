@@ -184,7 +184,7 @@ Decoded make_outcome(DecodeOutcome outcome) {
   return Decoded{.outcome = outcome, .hdr = {}, .payload = {}, .consumed = 0};
 }
 
-}  // namespace
+}
 
 std::array<std::byte, kSegHeaderLen> encode_segment_header(const SegmentHeader& header) {
   std::array<std::byte, kSegHeaderLen> out{};
@@ -308,4 +308,4 @@ Decoded decode_record(std::span<const std::byte> buf, bool at_eof, uint32_t max_
   return decoded;
 }
 
-}  // namespace vesta::wal
+}

@@ -22,7 +22,7 @@ void fuzz_record_stream(std::span<const std::byte> input, bool at_eof) {
   }
 }
 
-}  // namespace
+}
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   const std::span<const std::byte> bytes = std::as_bytes(std::span<const uint8_t>(data, size));

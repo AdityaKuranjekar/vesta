@@ -17,4 +17,4 @@ uint32_t crc32c(std::span<const std::byte> data) {
   return ::crc32c::Crc32c(ptr, data.size());
 }
 
-}  // namespace vesta::wal
+}
