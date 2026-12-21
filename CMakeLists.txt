@@ -48,6 +48,17 @@ endforeach()
 
 target_link_libraries(vesta_wal PUBLIC vesta_fs Crc32c::crc32c)
 target_link_libraries(vesta_storage PUBLIC vesta_wal vesta_fs)
+get_target_property(session_sources vesta_session SOURCES)
+list(REMOVE_ITEM session_sources "${PROJECT_SOURCE_DIR}/src/session/model.cpp")
+set_property(TARGET vesta_session PROPERTY SOURCES ${session_sources})
+
+set(session_codec_sources
+    "${PROJECT_SOURCE_DIR}/src/net/base64.cpp"
+    "${PROJECT_SOURCE_DIR}/src/net/json.cpp")
+get_target_property(net_sources vesta_net SOURCES)
+list(REMOVE_ITEM net_sources ${session_codec_sources})
+set_property(TARGET vesta_net PROPERTY SOURCES ${net_sources})
+target_sources(vesta_session PRIVATE ${session_codec_sources})
 target_link_libraries(vesta_session PUBLIC vesta_storage)
 target_link_libraries(vesta_cache PUBLIC vesta_storage)
 target_link_libraries(vesta_net PUBLIC vesta_session vesta_cache vesta_metrics asio::asio OpenSSL::SSL OpenSSL::Crypto)

@@ -1,7 +1,7 @@
 include(GoogleTest)
 
 file(GLOB_RECURSE vesta_test_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp)
-add_executable(vesta_tests ${vesta_test_sources})
+add_executable(vesta_tests ${vesta_test_sources} support/ref_model.cpp)
 target_include_directories(vesta_tests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(vesta_tests PRIVATE vesta_warnings vesta_net vesta_cache vesta_session vesta_storage vesta_wal vesta_fs vesta_metrics GTest::gtest_main GTest::gmock)
 
