@@ -50,7 +50,6 @@ Result<std::string> Engine::read_blob_for_cache(const std::string&,
                                                 const std::array<std::byte, 32>&, uint64_t) {
   unimplemented("Engine::read_blob_for_cache");
 }
-Status Engine::snapshot_now() { unimplemented("Engine::snapshot_now"); }
 Stats Engine::stats(const std::string& tenant) const {
   Stats out;
   for (const auto& [key, state] : *root()->sessions) {

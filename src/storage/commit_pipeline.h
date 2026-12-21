@@ -2,14 +2,17 @@
 #pragma once
 
 #include <atomic>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <tuple>
 #include <vector>
 
 #include "index.h"
 #include "recovery.h"
+#include "vesta/metrics/metrics.h"
 #include "vesta/storage/engine.h"
 #include "vesta/storage/root.h"
 #include "vesta/wal/segment_writer.h"
@@ -32,11 +35,17 @@ class CommitPipeline {
                                                                       Clock& clock,
                                                                       RecoveredStore recovered);
 
+  ~CommitPipeline();
+
   void run(std::vector<Submission> items);
+  [[nodiscard]] Status snapshot();
   [[nodiscard]] bool write_path_open() const { return open_.load(); }
   [[nodiscard]] std::shared_ptr<const Root> root() const;
 
  private:
+  struct BlobState;
+  using RetryEntry = std::tuple<std::string, OpId, Fingerprint, session::MutationResult>;
+
   struct Held {
     Completion done;
     Result<session::MutationResult> value;
@@ -59,6 +68,10 @@ class CommitPipeline {
   [[nodiscard]] bool stage(Submission& item);
   [[nodiscard]] bool flush();
   [[nodiscard]] bool rotate();
+  [[nodiscard]] bool needs_blob(const session::Mutation& mutation) const;
+  [[nodiscard]] Status externalize(session::Mutation& mutation);
+  void finish_blob(const Root* published);
+  void close_path();
   void fail(const Status& status);
   void reply_error(Submission& item, Status status, bool dependent);
 
@@ -70,6 +83,10 @@ class CommitPipeline {
   std::shared_ptr<RetryTable> retries_;
   Index index_;
   std::atomic<bool> open_{true};
+  std::mutex run_mu_;
+  std::unique_ptr<BlobState> blob_;
+  uint64_t blob_commit_ = 0;
+  std::deque<std::pair<uint64_t, RetryEntry>> retry_log_;
 
   std::map<std::pair<std::string, OpId>, StagedOp> staged_ops_;
   std::vector<RetryInsert> inserts_;

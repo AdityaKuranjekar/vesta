@@ -3,6 +3,7 @@
 
 #include "commit_pipeline.h"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -54,9 +55,17 @@ struct Engine::Impl {
       }
       pending.push_back(std::move(item));
       queued_bytes += pending.back().bytes;
+      report_queue();
     }
     ready.notify_one();
     return Code::kOk;
+  }
+
+  void report_queue() {
+    if (options.metrics) {
+      options.metrics->gauge("vesta_queue_depth").set(static_cast<int64_t>(pending.size()));
+      options.metrics->gauge("vesta_queue_bytes").set(static_cast<int64_t>(queued_bytes));
+    }
   }
 
   std::vector<Pending> collect(bool wait) {
@@ -93,6 +102,7 @@ struct Engine::Impl {
         break;
       }
     } while (!pending.empty());
+    report_queue();
     return batch;
   }
 
@@ -133,6 +143,7 @@ Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
   auto engine = std::unique_ptr<Engine>(new Engine(std::make_unique<Impl>(std::move(options))));
   const auto& opts = engine->impl_->options;
   const std::string dir = opts.dir.empty() ? "." : opts.dir;
+  const int64_t recovery_started = engine->impl_->clock.steady_us();
   auto manifest = Manifest::load(fs, dir);
   Result<std::unique_ptr<CommitPipeline>> pipeline = nullptr;
   if (manifest) {
@@ -154,6 +165,11 @@ Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
     return std::unexpected(pipeline.error());
   }
   engine->impl_->pipeline = std::move(*pipeline);
+  if (opts.metrics && manifest) {
+    opts.metrics->histogram("vesta_recovery_seconds")
+        .observe(static_cast<uint64_t>(
+            std::max<int64_t>(engine->impl_->clock.steady_us() - recovery_started, 0)));
+  }
   if (!engine->impl_->options.manual_writer) {
     engine->impl_->writer = std::thread([impl = engine->impl_.get()] {
       while (impl->run_batch(true)) {
@@ -180,6 +196,8 @@ bool Engine::write_path_open() const {
   std::lock_guard lock(impl_->mutex);
   return impl_->open && impl_->pipeline->write_path_open();
 }
+
+Status Engine::snapshot_now() { return impl_->pipeline->snapshot(); }
 
 std::shared_ptr<const Root> Engine::root() const { return impl_->pipeline->root(); }
 
