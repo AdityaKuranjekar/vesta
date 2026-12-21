@@ -1,6 +1,8 @@
 // queue: bounded mutation admission and single-writer batch collection
 #include "vesta/storage/engine.h"
 
+#include "commit_pipeline.h"
+
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -43,7 +45,7 @@ struct Engine::Impl {
   Code enqueue(Pending&& item) {
     {
       std::lock_guard lock(mutex);
-      if (!open) {
+      if (!open || !pipeline->write_path_open()) {
         return Code::kUnavailable;
       }
       if (pending.size() >= options.queue_max_items ||
@@ -96,10 +98,16 @@ struct Engine::Impl {
 
   bool run_batch(bool wait) {
     auto batch = collect(wait);
-    for (auto& item : batch) {
-      item.done(make_error(Code::kUnavailable, "commit pipeline unavailable"));
+    if (batch.empty()) {
+      return false;
     }
-    return !batch.empty();
+    std::vector<Submission> submissions;
+    submissions.reserve(batch.size());
+    for (auto& item : batch) {
+      submissions.push_back(Submission{std::move(item.mutation), std::move(item.done)});
+    }
+    pipeline->run(std::move(submissions));
+    return true;
   }
 
   const Options options;
@@ -110,6 +118,7 @@ struct Engine::Impl {
   std::deque<Pending> pending;
   uint64_t queued_bytes = 0;
   bool open = true;
+  std::unique_ptr<CommitPipeline> pipeline;
   std::thread writer;
 };
 
@@ -117,12 +126,17 @@ Engine::Engine(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 Engine::~Engine() { shutdown(); }
 
-Result<std::unique_ptr<Engine>> Engine::open(fs::Fs&, Options options) {
+Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
   if (options.batch_max_records == 0 || options.queue_max_items == 0 ||
       options.queue_max_bytes == 0) {
     return make_error(Code::kInvalidArgument, "batch count and queue limits must be positive");
   }
   auto engine = std::unique_ptr<Engine>(new Engine(std::make_unique<Impl>(std::move(options))));
+  auto pipeline = CommitPipeline::create(fs, engine->impl_->options, engine->impl_->clock);
+  if (!pipeline) {
+    return std::unexpected(pipeline.error());
+  }
+  engine->impl_->pipeline = std::move(*pipeline);
   if (!engine->impl_->options.manual_writer) {
     engine->impl_->writer = std::thread([impl = engine->impl_.get()] {
       while (impl->run_batch(true)) {
@@ -147,8 +161,10 @@ bool Engine::step_batch() {
 
 bool Engine::write_path_open() const {
   std::lock_guard lock(impl_->mutex);
-  return impl_->open;
+  return impl_->open && impl_->pipeline->write_path_open();
 }
+
+std::shared_ptr<const Root> Engine::root() const { return impl_->pipeline->root(); }
 
 void Engine::shutdown() {
   {

@@ -54,3 +54,5 @@ if(VESTA_FUZZ)
 endif()
 
 vesta_ctest(StorageQueue StorageQueue.*)
+
+vesta_ctest(CommitPipeline CommitPipeline.*)
