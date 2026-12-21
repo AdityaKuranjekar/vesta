@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace">
+<defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#161b22" stroke-width="1"/></pattern><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#484f58"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker></defs>
+<rect width="1600" height="900" fill="#0d1117"/>
+<rect width="1600" height="900" fill="url(#g)"/>
+<text x="32" y="40" font-size="17" fill="#c9d1d9" text-anchor="start" font-weight="700">group-commit: one fdatasync per batch, publish, then ACK</text>
+<text x="32" y="62" font-size="11" fill="#6e7681" text-anchor="start">writer thread, CommitPipeline::run -&gt; stage() per record -&gt; flush(). time flows left to right. not to scale.</text>
+<text x="32" y="124" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">client A</text>
+<line x1="160" y1="120" x2="1560" y2="120" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="174" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">client B</text>
+<line x1="160" y1="170" x2="1560" y2="170" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="224" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">client C</text>
+<line x1="160" y1="220" x2="1560" y2="220" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="274" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">client D</text>
+<line x1="160" y1="270" x2="1560" y2="270" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="344" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">queue</text>
+<line x1="160" y1="340" x2="1560" y2="340" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="424" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">writer thread</text>
+<line x1="160" y1="420" x2="1560" y2="420" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="504" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">segment file</text>
+<line x1="160" y1="500" x2="1560" y2="500" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="32" y="584" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">Index root</text>
+<line x1="160" y1="580" x2="1560" y2="580" stroke="#30363d" stroke-width="1" stroke-dasharray="2 4"/>
+<rect x="224" y="114" width="12" height="12" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="242" y="110" font-size="10" fill="#6e7681" text-anchor="start">submit</text>
+<line x1="230" y1="126" x2="230" y2="334" stroke="#484f58" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<rect x="224" y="334" width="12" height="12" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<rect x="294" y="164" width="12" height="12" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="312" y="160" font-size="10" fill="#6e7681" text-anchor="start">submit</text>
+<line x1="300" y1="176" x2="300" y2="334" stroke="#484f58" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<rect x="294" y="334" width="12" height="12" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<rect x="374" y="214" width="12" height="12" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="392" y="210" font-size="10" fill="#6e7681" text-anchor="start">submit</text>
+<line x1="380" y1="226" x2="380" y2="334" stroke="#484f58" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<rect x="374" y="334" width="12" height="12" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<rect x="444" y="264" width="12" height="12" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="462" y="260" font-size="10" fill="#6e7681" text-anchor="start">submit</text>
+<line x1="450" y1="276" x2="450" y2="334" stroke="#484f58" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<rect x="444" y="334" width="12" height="12" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<rect x="220" y="326" width="250" height="28" fill="none" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="345" y="316" font-size="10.5" fill="#58a6ff" text-anchor="middle">Impl::collect: until batch_max_records = 64 or batch_max_us = 1000</text>
+<rect x="520" y="408" width="160" height="24" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="600" y="424" font-size="11" fill="#c9d1d9" text-anchor="middle">stage x N</text>
+<text x="600" y="400" font-size="10" fill="#6e7681" text-anchor="middle">apply + encode_record</text>
+<rect x="520" y="488" width="160" height="24" fill="#0d1117" stroke="#484f58" stroke-width="1"/>
+<text x="600" y="504" font-size="10.5" fill="#8b949e" text-anchor="middle">append x N (page cache)</text>
+<line x1="600" y1="432" x2="600" y2="488" stroke="#484f58" stroke-width="1" marker-end="url(#a)"/>
+<line x1="470" y1="340" x2="520" y2="420" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="720" y="488" width="120" height="24" fill="#0d1117" stroke="#58a6ff" stroke-width="2"/>
+<text x="780" y="504" font-size="11" fill="#58a6ff" text-anchor="middle" font-weight="700">fdatasync</text>
+<text x="780" y="528" font-size="10" fill="#6e7681" text-anchor="middle">SegmentWriter::sync</text>
+<text x="780" y="544" font-size="10" fill="#6e7681" text-anchor="middle">one call, whole batch</text>
+<line x1="680" y1="500" x2="720" y2="500" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="780" y1="432" x2="780" y2="488" stroke="#484f58" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<rect x="900" y="568" width="140" height="24" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="970" y="584" font-size="11" fill="#58a6ff" text-anchor="middle" font-weight="700">Index::publish</text>
+<text x="970" y="610" font-size="10" fill="#58a6ff" text-anchor="middle">linearization point</text>
+<text x="970" y="626" font-size="10" fill="#6e7681" text-anchor="middle">retries_-&gt;insert first</text>
+<polyline points="840,500 870,500 870,580 900,580" fill="none" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1100" y="408" width="160" height="24" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1180" y="424" font-size="11" fill="#58a6ff" text-anchor="middle" font-weight="700">done() x N</text>
+<polyline points="1040,580 1070,580 1070,420 1100,420" fill="none" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="1260" y1="420" x2="1300" y2="126" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1294" y="114" width="12" height="12" fill="#58a6ff" stroke="#58a6ff" stroke-width="1"/>
+<text x="1312" y="110" font-size="10" fill="#58a6ff" text-anchor="start">ACK</text>
+<line x1="1260" y1="420" x2="1350" y2="176" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1344" y="164" width="12" height="12" fill="#58a6ff" stroke="#58a6ff" stroke-width="1"/>
+<text x="1362" y="160" font-size="10" fill="#58a6ff" text-anchor="start">ACK</text>
+<line x1="1260" y1="420" x2="1400" y2="226" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1394" y="214" width="12" height="12" fill="#58a6ff" stroke="#58a6ff" stroke-width="1"/>
+<text x="1412" y="210" font-size="10" fill="#58a6ff" text-anchor="start">ACK</text>
+<line x1="1260" y1="420" x2="1450" y2="276" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="1444" y="264" width="12" height="12" fill="#58a6ff" stroke="#58a6ff" stroke-width="1"/>
+<text x="1462" y="260" font-size="10" fill="#58a6ff" text-anchor="start">ACK</text>
+<text x="220" y="662" font-size="10.5" fill="#6e7681" text-anchor="start">hooks in flush(): after_append, after_sync, after_publish, before_reply (Options::hooks)</text>
+<line x1="700" y1="100" x2="700" y2="640" stroke="#da3633" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="700" y="90" font-size="11.5" fill="#f85149" text-anchor="middle" font-weight="700">CRASH 1</text>
+<line x1="870" y1="100" x2="870" y2="640" stroke="#da3633" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="870" y="90" font-size="11.5" fill="#f85149" text-anchor="middle" font-weight="700">CRASH 2</text>
+<line x1="1380" y1="100" x2="1380" y2="640" stroke="#da3633" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="1380" y="90" font-size="11.5" fill="#f85149" text-anchor="middle" font-weight="700">CRASH 3</text>
+<rect x="32" y="700" width="500" height="150" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="42" y="720" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">crash 1: after append, before sync</text>
+<text x="42" y="738" font-size="11" fill="#8b949e" text-anchor="start">records only in the page cache of the file</text>
+<text x="42" y="754" font-size="11" fill="#8b949e" text-anchor="start">no ACK was sent: every client sees a dropped connection</text>
+<text x="42" y="770" font-size="11" fill="#8b949e" text-anchor="start">CrashFs may drop them (UT_CRASHFS.UnsyncedWriteLost)</text>
+<text x="42" y="786" font-size="11" fill="#8b949e" text-anchor="start">or keep a torn prefix (UnsyncedTruncateCanSurvive)</text>
+<text x="42" y="802" font-size="11" fill="#8b949e" text-anchor="start">outcome: lost, never acked. recovery truncates the tail</text>
+<text x="42" y="818" font-size="11" fill="#8b949e" text-anchor="start">oracle: UT_ORACLE.AckedMustSurvive is not violated</text>
+<rect x="550" y="700" width="500" height="150" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="560" y="720" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">crash 2: after sync, before ACK</text>
+<text x="560" y="738" font-size="11" fill="#8b949e" text-anchor="start">records durable, Index root not yet visible, no ACK sent</text>
+<text x="560" y="754" font-size="11" fill="#8b949e" text-anchor="start">recovery replays them: seq and op_id come back</text>
+<text x="560" y="770" font-size="11" fill="#8b949e" text-anchor="start">client retry with the same op_id hits the retry window R:</text>
+<text x="560" y="786" font-size="11" fill="#8b949e" text-anchor="start">  same request -&gt; original MutationResult (INV-5)</text>
+<text x="560" y="802" font-size="11" fill="#8b949e" text-anchor="start">  different request -&gt; kOpIdReused</text>
+<text x="560" y="818" font-size="11" fill="#8b949e" text-anchor="start">outcome: durable, unacked. never applied twice</text>
+<rect x="1068" y="700" width="500" height="150" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="1078" y="720" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">crash 3: after ACK</text>
+<text x="1078" y="738" font-size="11" fill="#8b949e" text-anchor="start">records fsynced before publish, publish before ACK</text>
+<text x="1078" y="754" font-size="11" fill="#8b949e" text-anchor="start">any ACKed op is in the synced prefix of the log</text>
+<text x="1078" y="770" font-size="11" fill="#8b949e" text-anchor="start">outcome: durable, acked. must survive recovery</text>
+<text x="1078" y="786" font-size="11" fill="#8b949e" text-anchor="start">INV_1.CrashAtEveryBoundary, INV_1.GroupCommitOneSyncPerBatch</text>
+<text x="1078" y="802" font-size="11" fill="#8b949e" text-anchor="start">metric: vesta_fsync_batch_records = appended_ per sync</text>
+<text x="1078" y="818" font-size="11" fill="#8b949e" text-anchor="start">sync EIO instead of crash: kOutcomeUnknown + fence (D-06)</text>
+</svg>

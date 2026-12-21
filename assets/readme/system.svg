@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1020" viewBox="0 0 1700 1020" font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace">
+<defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#161b22" stroke-width="1"/></pattern><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#484f58"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker></defs>
+<rect width="1700" height="1020" fill="#0d1117"/>
+<rect width="1700" height="1020" fill="url(#g)"/>
+<text x="32" y="40" font-size="17" fill="#c9d1d9" text-anchor="start" font-weight="700">vesta: process view, thread ownership, durability path</text>
+<text x="32" y="62" font-size="11" fill="#6e7681" text-anchor="start">accent = durability path. every label is a symbol, constant or file in include/vesta or src.</text>
+<rect x="32" y="110" width="520" height="470" fill="none" stroke="#30363d" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="42" y="102" font-size="11" fill="#6e7681" text-anchor="start">THREAD DOMAIN A: asio::io_context.run() x io_threads, asio::thread_pool workers</text>
+<rect x="48" y="128" width="488" height="98" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="58" y="148" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">accept + read (net/connection.cpp)</text>
+<text x="58" y="166" font-size="11" fill="#8b949e" text-anchor="start">tcp::acceptor, asio::make_strand(io) per socket</text>
+<text x="58" y="182" font-size="11" fill="#8b949e" text-anchor="start">async_read: 1 B first, then header, then body</text>
+<text x="58" y="198" font-size="11" fill="#8b949e" text-anchor="start">partial_frame_timeout_ms, max_connections, max_frame_bytes</text>
+<rect x="48" y="250" width="488" height="98" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="58" y="270" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">frame decode + auth (net/frame.cpp, auth.cpp)</text>
+<text x="58" y="288" font-size="11" fill="#8b949e" text-anchor="start">kFrameHeaderLen header, strict length check</text>
+<text x="58" y="304" font-size="11" fill="#8b949e" text-anchor="start">tenant resolved from token, tenant_id checked</text>
+<text x="58" y="320" font-size="11" fill="#8b949e" text-anchor="start">asio::post(server.workers, ...) hands off the body</text>
+<rect x="48" y="372" width="488" height="98" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="58" y="392" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">strict JSON + schema (net/json.cpp, schema.cpp)</text>
+<text x="58" y="410" font-size="11" fill="#8b949e" text-anchor="start">parse_strict: max_depth, max_string_bytes, max_total_bytes</text>
+<text x="58" y="426" font-size="11" fill="#8b949e" text-anchor="start">parse_op, request_to_mutation -&gt; session::Mutation</text>
+<text x="58" y="442" font-size="11" fill="#8b949e" text-anchor="start">dispatch.cpp / dispatch_blob.cpp / dispatch_hint.cpp</text>
+<rect x="48" y="494" width="488" height="70" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="58" y="514" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">reply path (connection.cpp)</text>
+<text x="58" y="532" font-size="11" fill="#8b949e" text-anchor="start">asio::post(conn-&gt;executor) -&gt; async_write(outbound)</text>
+<text x="58" y="548" font-size="11" fill="#8b949e" text-anchor="start">outbound_bytes_cap, queue_timeout_ms, request_timeout_ms</text>
+<line x1="292" y1="226" x2="292" y2="250" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="292" y1="348" x2="292" y2="372" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="600" y="110" width="330" height="470" fill="none" stroke="#30363d" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="610" y="102" font-size="11" fill="#6e7681" text-anchor="start">SHARED STATE: Engine::Impl, std::mutex</text>
+<rect x="616" y="128" width="298" height="248" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="626" y="148" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">bounded admission queue</text>
+<text x="626" y="166" font-size="11" fill="#8b949e" text-anchor="start">Engine::submit -&gt; Impl::enqueue</text>
+<text x="626" y="182" font-size="11" fill="#8b949e" text-anchor="start">std::deque&lt;Pending&gt; pending</text>
+<text x="626" y="198" font-size="11" fill="#8b949e" text-anchor="start">queued_bytes, condition_variable ready</text>
+<text x="626" y="214" font-size="11" fill="#8b949e" text-anchor="start">queue_max_items = 4096</text>
+<text x="626" y="230" font-size="11" fill="#8b949e" text-anchor="start">queue_max_bytes = 64 MiB</text>
+<text x="626" y="246" font-size="11" fill="#8b949e" text-anchor="start">full  -&gt; Code::kBusy</text>
+<text x="626" y="262" font-size="11" fill="#8b949e" text-anchor="start">closed or !write_path_open</text>
+<text x="626" y="278" font-size="11" fill="#8b949e" text-anchor="start">      -&gt; Code::kUnavailable</text>
+<text x="626" y="294" font-size="11" fill="#8b949e" text-anchor="start">gauges: vesta_queue_depth,</text>
+<text x="626" y="310" font-size="11" fill="#8b949e" text-anchor="start">        vesta_queue_bytes</text>
+<rect x="616" y="394" width="298" height="170" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="626" y="414" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">published state (read side)</text>
+<text x="626" y="432" font-size="11" fill="#8b949e" text-anchor="start">Engine::root() -&gt; shared_ptr&lt;const Root&gt;</text>
+<text x="626" y="448" font-size="11" fill="#8b949e" text-anchor="start">Root: sessions, retries, last_seq</text>
+<text x="626" y="464" font-size="11" fill="#8b949e" text-anchor="start">immutable; readers pin it, take no lock</text>
+<text x="626" y="480" font-size="11" fill="#8b949e" text-anchor="start">Engine::get, get_blob, stats</text>
+<text x="626" y="496" font-size="11" fill="#8b949e" text-anchor="start">read by workers and cache::Cache</text>
+<polyline points="536,421 576,421 576,252 616,252" fill="none" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<rect x="978" y="110" width="690" height="470" fill="none" stroke="#30363d" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="988" y="102" font-size="11" fill="#6e7681" text-anchor="start">THREAD DOMAIN B: Engine::Impl::writer (std::thread), sole mutator; CommitPipeline::run holds run_mu_</text>
+<rect x="994" y="128" width="658" height="60" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1004" y="148" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">collect batch   Impl::collect</text>
+<text x="1004" y="166" font-size="11" fill="#8b949e" text-anchor="start">stops at batch_max_records = 64 or batch_max_us = 1000</text>
+<rect x="994" y="202" width="658" height="84" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1004" y="222" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">stage   CommitPipeline::stage</text>
+<text x="1004" y="240" font-size="11" fill="#8b949e" text-anchor="start">retries_-&gt;lookup: kSame -&gt; replay original, kReused -&gt; kOpIdReused</text>
+<text x="1004" y="256" font-size="11" fill="#8b949e" text-anchor="start">needs_blob -&gt; externalize ; session::apply (limits)</text>
+<text x="1004" y="272" font-size="11" fill="#8b949e" text-anchor="start">encode_record(RecordHeader{epoch, seq, op_id}) ; &gt; max_record_bytes -&gt; kLimitExceeded</text>
+<rect x="994" y="300" width="658" height="60" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1004" y="320" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">append   SegmentWriter::append</text>
+<text x="1004" y="338" font-size="11" fill="#8b949e" text-anchor="start">write only; rotate() seals at segment_max_bytes = 64 MiB</text>
+<rect x="994" y="374" width="658" height="76" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1004" y="394" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">group commit   CommitPipeline::flush -&gt; SegmentWriter::sync</text>
+<text x="1004" y="412" font-size="11" fill="#8b949e" text-anchor="start">ONE fdatasync for the whole batch (appended_ records)</text>
+<text x="1004" y="428" font-size="11" fill="#8b949e" text-anchor="start">EIO -&gt; fail(): close_path(), open_ = false, kOutcomeUnknown (D-06)</text>
+<rect x="994" y="464" width="658" height="56" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1004" y="484" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">publish   Index::publish   (linearization point)</text>
+<text x="1004" y="502" font-size="11" fill="#8b949e" text-anchor="start">retries_-&gt;insert ; expire_through(last_seq_ - R), R = retry_horizon_R</text>
+<rect x="994" y="534" width="658" height="40" fill="#0d1117" stroke="#58a6ff" stroke-width="1"/>
+<text x="1004" y="554" font-size="12.5" fill="#58a6ff" text-anchor="start" font-weight="700">complete   entry.done(value) for every held_ Completion</text>
+<line x1="1323" y1="188" x2="1323" y2="202" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="1323" y1="286" x2="1323" y2="300" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="1323" y1="360" x2="1323" y2="374" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="1323" y1="450" x2="1323" y2="464" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="1323" y1="520" x2="1323" y2="534" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<line x1="914" y1="252" x2="994" y2="160" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<polyline points="994,554 950,554 950,600 292,600 292,564" fill="none" stroke="#58a6ff" stroke-width="1" marker-end="url(#aa)"/>
+<text x="960" y="596" font-size="11" fill="#58a6ff" text-anchor="start" font-weight="700">ACK</text>
+<text x="32" y="652" font-size="11" fill="#6e7681" text-anchor="start">SIDE LANES (called under run_mu_ by the writer thread unless noted)</text>
+<rect x="32" y="668" width="400" height="190" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="42" y="688" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">blob store (storage/blob_store.cpp)</text>
+<text x="42" y="706" font-size="11" fill="#8b949e" text-anchor="start">stage() in externalize(), writer thread</text>
+<text x="42" y="722" font-size="11" fill="#8b949e" text-anchor="start">payload &gt; blob_inline_threshold</text>
+<text x="42" y="738" font-size="11" fill="#8b949e" text-anchor="start">address = SHA-256 (EVP_Q_digest), per tenant</text>
+<text x="42" y="754" font-size="11" fill="#8b949e" text-anchor="start">&lt;digest&gt;.tmp  open kCreateExcl</text>
+<text x="42" y="770" font-size="11" fill="#8b949e" text-anchor="start">sync_all -&gt; rename(tmp, final)</text>
+<text x="42" y="786" font-size="11" fill="#8b949e" text-anchor="start">-&gt; sync_dir(dir)</text>
+<text x="42" y="802" font-size="11" fill="#8b949e" text-anchor="start">publish_commit after Index::publish</text>
+<text x="42" y="818" font-size="11" fill="#8b949e" text-anchor="start">blob durable BEFORE the WAL record: INV-3</text>
+<rect x="448" y="668" width="400" height="190" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="458" y="688" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">snapshot (storage/snapshot.cpp)</text>
+<text x="458" y="706" font-size="11" fill="#8b949e" text-anchor="start">CommitPipeline::snapshot(), takes run_mu_</text>
+<text x="458" y="722" font-size="11" fill="#8b949e" text-anchor="start">rotate_snapshot_boundary at cut_seq:</text>
+<text x="458" y="738" font-size="11" fill="#8b949e" text-anchor="start">  seal, new segment first_seq = cut + 1</text>
+<text x="458" y="754" font-size="11" fill="#8b949e" text-anchor="start">publish_snapshot: snapshot.tmp</text>
+<text x="458" y="770" font-size="11" fill="#8b949e" text-anchor="start">  sync_all -&gt; rename -&gt; sync_dir</text>
+<text x="458" y="786" font-size="11" fill="#8b949e" text-anchor="start">reclaim_snapshot_wal drops covered segments</text>
+<text x="458" y="802" font-size="11" fill="#8b949e" text-anchor="start">body: store_uuid, cut_seq, epoch,</text>
+<text x="458" y="818" font-size="11" fill="#8b949e" text-anchor="start">  sessions, tombstones, retries</text>
+<rect x="864" y="668" width="400" height="190" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="874" y="688" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">cache (cache/*.cpp)</text>
+<text x="874" y="706" font-size="11" fill="#8b949e" text-anchor="start">cache::Cache over CachePolicy</text>
+<text x="874" y="722" font-size="11" fill="#8b949e" text-anchor="start">policies: lru.cpp, gdsf.cpp, arc.cpp</text>
+<text x="874" y="738" font-size="11" fill="#8b949e" text-anchor="start">arena.cpp, retention.cpp, prefetch.cpp</text>
+<text x="874" y="754" font-size="11" fill="#8b949e" text-anchor="start">misses read via Engine::read_blob_for_cache</text>
+<text x="874" y="770" font-size="11" fill="#8b949e" text-anchor="start">-&gt; CommitPipeline::read_blob</text>
+<text x="874" y="786" font-size="11" fill="#8b949e" text-anchor="start">blob hash verified on read</text>
+<text x="874" y="802" font-size="11" fill="#8b949e" text-anchor="start">never touches the WAL or Index</text>
+<rect x="1280" y="668" width="388" height="190" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="1290" y="688" font-size="12.5" fill="#c9d1d9" text-anchor="start" font-weight="700">metrics (metrics/metrics.cpp)</text>
+<text x="1290" y="706" font-size="11" fill="#8b949e" text-anchor="start">Registry: counter, gauge, histogram</text>
+<text x="1290" y="722" font-size="11" fill="#8b949e" text-anchor="start">vesta_commit_latency_seconds</text>
+<text x="1290" y="738" font-size="11" fill="#8b949e" text-anchor="start">vesta_fsync_batch_records</text>
+<text x="1290" y="754" font-size="11" fill="#8b949e" text-anchor="start">vesta_queue_depth, vesta_queue_bytes</text>
+<text x="1290" y="770" font-size="11" fill="#8b949e" text-anchor="start">vesta_write_path_open, vesta_recovery_seconds</text>
+<text x="1290" y="786" font-size="11" fill="#8b949e" text-anchor="start">net/mgmt_http.cpp serves the registry</text>
+<text x="1290" y="802" font-size="11" fill="#8b949e" text-anchor="start">-&gt; Prometheus scrape</text>
+<text x="32" y="900" font-size="12" fill="#c9d1d9" text-anchor="start" font-weight="700">state ownership</text>
+<text x="32" y="920" font-size="11" fill="#8b949e" text-anchor="start">writer thread owns: Index index_, RetryTable retries_, SegmentWriter writer_, staged_ops_, inserts_, held_, retry_log_, BlobState blob_.</text>
+<text x="32" y="938" font-size="11" fill="#8b949e" text-anchor="start">mutex owns: pending, queued_bytes, open. immutable Root is the only state shared with readers. workers own nothing across requests.</text>
+<text x="32" y="956" font-size="11" fill="#8b949e" text-anchor="start">queue is one global deque with item and byte bounds; tenant isolation is by token auth and per-tenant keys, not per-tenant queues.</text>
+</svg>
