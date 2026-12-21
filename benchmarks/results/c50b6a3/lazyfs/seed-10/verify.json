@@ -1,0 +1,11 @@
+{
+  "acked_count": 40,
+  "lost_acks": 0,
+  "mismatches": [],
+  "mode": "live",
+  "recovery_ms": 100,
+  "schema_version": 1,
+  "seed": 10,
+  "status": "PASS",
+  "verified_sessions": 4
+}
