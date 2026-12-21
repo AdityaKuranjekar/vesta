@@ -1,0 +1,13 @@
+flowchart LR
+  SDK["Client / Python SDK"] --> A["Asio Network & Tenant Auth"]
+  A --> Q["Bounded Mutation Queue"]
+  Q --> W["Single Writer & Striped CAS"]
+  W --> B["Durable Immutable Blobs (SHA-256)"]
+  B --> L["Group WAL Sync (fdatasync)"]
+  L --> P["Publish Index (Linearization Point)"]
+  A --> R["Pinned Reads (GET / GET_BLOB)"]
+  P --> R
+  R --> C["Tenant Payload Cache (Counting Arena)"]
+  C --> B
+  P --> S["Snapshot Worker (VESTASNP)"]
+  P -. "v1.1" .-> F["Peer Stream & Follower ACK"]

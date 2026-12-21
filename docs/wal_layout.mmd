@@ -1,0 +1,29 @@
+flowchart TB
+  subgraph SEG["WAL Segment Header — 48 bytes (little-endian)"]
+    direction LR
+    SH0["0..7 (8B): ASCII VESTAWAL"]
+    SH1["8..9 (2B): version = 1"]
+    SH2["10..11 (2B): header_len = 48"]
+    SH3["12..27 (16B): store_uuid"]
+    SH4["28..35 (8B): first_seq (u64)"]
+    SH5["36..43 (8B): segment_epoch (u64)"]
+    SH6["44..47 (4B): CRC32C (bytes 0..43)"]
+    SH0 --- SH1 --- SH2 --- SH3 --- SH4 --- SH5 --- SH6
+  end
+
+  subgraph REC["WAL Record (VREC) — 52 + P bytes (little-endian)"]
+    direction LR
+    RH0["0..3 (4B): ASCII VREC"]
+    RH1["4..5 (2B): version = 1"]
+    RH2["6..7 (2B): kind = 1"]
+    RH3["8..11 (4B): total_size = 52 + P"]
+    RH4["12..19 (8B): epoch (u64)"]
+    RH5["20..27 (8B): seq (u64)"]
+    RH6["28..43 (16B): operation_id (16B)"]
+    RH7["44..47 (4B): Header CRC32C (0..43)"]
+    RB0["48..47+P (P B): UTF-8 JSON Payload"]
+    RT0["48+P..51+P (4B): Trailing CRC32C (0..47+P)"]
+    RH0 --- RH1 --- RH2 --- RH3 --- RH4 --- RH5 --- RH6 --- RH7 --- RB0 --- RT0
+  end
+
+  SEG --> REC
