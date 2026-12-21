@@ -1,0 +1,16 @@
+timestamp_utc: 2026-12-21T16:31:04Z
+git_sha: 67541c2389a8f89f969e2082d2c0f525f74f7e9a
+git_short_sha: 67541c2
+git_dirty: dirty
+os: Ubuntu 24.04.1 LTS (Linux 6.18.33.2-microsoft-standard-WSL2 x86_64 GNU/Linux)
+cpu_model: Intel(R) Core(TM) i7-14700HX
+cpu_cores: 28
+ram_total_gib: 15
+ram_available_gib: 14
+disk_fs: ext4
+disk_avail: 909G
+compiler_gcc: g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0
+compiler_clang: Ubuntu clang version 19.1.7 (++20250804090312+cd708029e0b2-1~exp1~20250804210325.79)
+cmake_version: cmake version 3.28.3
+python_version: Python 3.12.3
+cold_tier: simulated (DelayedFs)
