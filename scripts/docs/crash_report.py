@@ -61,7 +61,7 @@ At `{args.ctest_sha}` the ASan/UBSan CTest run passed {suites}. `INV-1` swept
 
 {lazyfs_section(args.lazyfs)}
 
-See [the crash testing guide](testing/lazyfs.md) and the
+See [the crash testing guide](lazyfs.md) and the
 [invariant test map](invariants.md) for reproduction commands.
 """
 
@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--ctest-sha", required=True, type=sha)
     parser.add_argument("--inv1-seeds", required=True, type=int)
     parser.add_argument("--lazyfs", type=Path)
-    parser.add_argument("--output", type=Path, default=Path("docs/crash-report.md"))
+    parser.add_argument("--output", type=Path, default=Path("docs/testing/crash-report.md"))
     args = parser.parse_args()
     try:
         text = report(args)

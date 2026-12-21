@@ -33,7 +33,7 @@ intent so the caller reconciles against the external system instead of guessing.
   lost-reply retry.
 
 The executable invariants `INV-1` to `INV-16` are mapped to their tests in
-[docs/invariants.md](docs/invariants.md). `INV-13` to `INV-15` cover replication,
+[docs/testing/invariants.md](../testing/invariants.md). `INV-13` to `INV-15` cover replication,
 which is v1.1 work.
 
 ## Build and verify
@@ -51,8 +51,8 @@ Docker path, from the README:
 docker compose up -d --build
 ```
 
-Setup, demos and the full test map are in the [README](README.md) and
-[docs/invariants.md](docs/invariants.md).
+Setup, demos and the full test map are in the [README](../../README.md) and
+[docs/testing/invariants.md](../testing/invariants.md).
 
 ## Known limits
 
@@ -73,9 +73,9 @@ Setup, demos and the full test map are in the [README](README.md) and
 
 ## Changes
 
-See [CHANGELOG.md](../CHANGELOG.md) for the full list of changes since the
+See [CHANGELOG.md](../../CHANGELOG.md) for the full list of changes since the
 initial commits.
 
 ## License
 
-Apache License, Version 2.0. See [LICENSE](../LICENSE).
+Apache License, Version 2.0. See [LICENSE](../../LICENSE).

@@ -2,3 +2,8 @@ build/
 *.cast
 benchmarks/results/*/tmp
 __pycache__/
+
+# Repository-local AI workflow (kept on disk, not tracked)
+.planning/
+CLAUDE.md
+.venv-docs/

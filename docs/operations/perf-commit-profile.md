@@ -2,10 +2,10 @@
 
 ## Artifacts
 
-- [`assets/readme/flamegraph_commit.svg`](../assets/readme/flamegraph_commit.svg): CPU flamegraph of `./build/release/bench_commit --benchmark_min_time=1s` captured with `perf record` (DWARF call stacks) and rendered with Brendan Gregg's `FlameGraph`.
-- [`assets/readme/latency_ccdf_commit.svg`](../assets/readme/latency_ccdf_commit.svg): Complementary cumulative distribution function (`CCDF = P(Latency > le)`) plotted at exact fixed histogram bucket bounds from `vesta_commit_latency_seconds`.
-- [`assets/readme/latency_ccdf_commit.csv`](../assets/readme/latency_ccdf_commit.csv): Machine-readable fixed-bucket increments, cumulative counts, CDF, and CCDF for both benchmark configurations.
-- [`scripts/bench/generate_latency_ccdf.py`](../scripts/bench/generate_latency_ccdf.py): Parser and standalone SVG/CSV generator that cross-checks histogram counts against Google Benchmark JSON output.
+- [`assets/readme/flamegraph_commit.svg`](../../assets/readme/flamegraph_commit.svg): CPU flamegraph of `./build/release/bench_commit --benchmark_min_time=1s` captured with `perf record` (DWARF call stacks) and rendered with Brendan Gregg's `FlameGraph`.
+- [`assets/readme/latency_ccdf_commit.svg`](../../assets/readme/latency_ccdf_commit.svg): Complementary cumulative distribution function (`CCDF = P(Latency > le)`) plotted at exact fixed histogram bucket bounds from `vesta_commit_latency_seconds`.
+- [`assets/readme/latency_ccdf_commit.csv`](../../assets/readme/latency_ccdf_commit.csv): Machine-readable fixed-bucket increments, cumulative counts, CDF, and CCDF for both benchmark configurations.
+- [`scripts/bench/generate_latency_ccdf.py`](../../scripts/bench/generate_latency_ccdf.py): Parser and standalone SVG/CSV generator that cross-checks histogram counts against Google Benchmark JSON output.
 
 ## Provenance
 

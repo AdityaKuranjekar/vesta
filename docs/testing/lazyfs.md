@@ -1,6 +1,6 @@
 # LazyFS Crash-Durability Testing
 
-Vesta verifies acknowledged durability (**INV-1**, see [spec.md](../spec.md) and [ADR-012](../adr/ADR-012.md)) at two layers:
+Vesta verifies acknowledged durability (**INV-1**, see [spec.md](../spec.md) and [ADR-012](../design/adr/ADR-012.md)) at two layers:
 
 1. **In-process `CrashFs` (`tests/crash/inv1_test.cpp`)** — deterministic seeded fault injection over Vesta's `fs::Fs` seam covering every write, sync, rename, and directory-sync boundary.
 2. **Real POSIX/FUSE page-cache loss via LazyFS (`scripts/crash/lazyfs_run.sh`)** — exercises `PosixFs` and the full `vestad` process on a real Linux ext4-backed FUSE mount where unsynced writes can be explicitly discarded before `kill -9`.
