@@ -149,7 +149,9 @@ void expect_recovery(SnapshotCycle& cycle, const std::vector<std::string>& oracl
   ASSERT_TRUE(cut);
   ASSERT_GE(*cut, 1);
   ASSERT_LE(*cut, 2);
-  if (cycle_completed) EXPECT_EQ(*cut, 2);
+  if (cycle_completed) {
+    EXPECT_EQ(*cut, 2);
+  }
 
   const auto& versions = body->get("sessions")->as_array().at(0).get("versions")->as_array();
   const auto& items = versions.at(0).get("state")->get("data")->as_array();
@@ -191,7 +193,9 @@ void expect_recovery(SnapshotCycle& cycle, const std::vector<std::string>& oracl
   const auto second_segment = cycle.disk.exists(kWal + "/2.wal");
   ASSERT_TRUE(first_segment);
   ASSERT_TRUE(second_segment);
-  if (*cut == 1) EXPECT_TRUE(*second_segment);
+  if (*cut == 1) {
+    EXPECT_TRUE(*second_segment);
+  }
   if (cycle_completed) {
     EXPECT_FALSE(*first_segment);
     EXPECT_FALSE(*second_segment);

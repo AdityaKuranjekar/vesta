@@ -198,12 +198,11 @@ TEST(INV_7, SlowConsumer) {
   Daemon daemon(options);
   auto writer = authed(daemon);
   ASSERT_EQ(status_of(writer.call(create("fat", 1))), "OK");
-  std::string patches;
   for (int i = 0; i < 3; ++i) {
-    if (i) patches += ',';
-    patches += set_patch("k" + std::to_string(i), std::string(700U << 10, static_cast<char>('a' + i)));
+    const auto value = std::string(700U << 10, static_cast<char>('a' + i));
+    const auto patch = set_patch("k" + std::to_string(i), value);
+    ASSERT_EQ(status_of(writer.call(commit_patches("fat", 1 + i, 2 + i, patch))), "OK");
   }
-  ASSERT_EQ(status_of(writer.call(commit_patches("fat", 1, 2, patches))), "OK");
 
   Client slow(daemon.port(), 4096);
   ASSERT_EQ(status_of(slow.auth("acme", "test-secret")), "OK");

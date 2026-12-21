@@ -103,7 +103,9 @@ TEST(INV_7, Pipelining) {
     EXPECT_EQ(frame.kind, net::kKindResponse);
     EXPECT_EQ(frame.request_id, first_id + i);
     EXPECT_EQ(status_of(frame.json), "OK") << i;
-    if (i == 3) EXPECT_EQ(field_of(frame.json, "version"), "3");
+    if (i == 3) {
+      EXPECT_EQ(field_of(frame.json, "version"), "3");
+    }
   }
 }
 
@@ -139,7 +141,9 @@ TEST(INV_7, ErrorTable) {
     ASSERT_EQ(status_of(fresh.auth("acme", "test-secret")), "OK");
     const auto response = fresh.call(row.request);
     EXPECT_EQ(status_of(response), row.status) << row.request;
-    if (row.status == "UNAUTHENTICATED") EXPECT_TRUE(fresh.closed_by_peer());
+    if (row.status == "UNAUTHENTICATED") {
+      EXPECT_TRUE(fresh.closed_by_peer());
+    }
   }
 
   auto conflict = client.call(commit("e", 7, 52, "y"));

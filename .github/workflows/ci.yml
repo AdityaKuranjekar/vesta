@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   pull_request:
     branches: ["**"]
 
@@ -99,7 +100,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
+          sudo apt-get install -y clang-19 clang-tools-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -137,7 +138,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
+          sudo apt-get install -y clang-19 clang-tools-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -177,7 +178,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 clang-tidy-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build pkg-config
+          sudo apt-get install -y clang-19 clang-tools-19 clang-tidy-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build pkg-config
 
       - name: Cache FetchContent (_deps)
         uses: actions/cache@v4
@@ -209,7 +210,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
+          sudo apt-get install -y clang-19 clang-tools-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
         uses: actions/cache@v4
@@ -260,6 +261,9 @@ jobs:
       - name: Golden fixture verification
         run: python3 tests/fixtures/gen.py --check
 
+      - name: Install YAML parser
+        run: python3 -m pip install PyYAML==6.0.2
+
       - name: Grafana and Prometheus static validation
         env:
           VESTA_STATIC_ONLY: "1"
@@ -286,7 +290,7 @@ jobs:
       - name: Install clang-format-19
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-format-19
+          sudo apt-get install -y clang-format-19 clang-tools-19
 
       - name: Run syscall_guard
         run: |
@@ -316,15 +320,10 @@ jobs:
             exit 0
           fi
 
-          mapfile -t files < <(
-            git diff --name-only --diff-filter=ACMR "$base"...HEAD -- '*.cpp' '*.hpp' '*.cc' '*.h' \
-              | grep -vE '^scripts/lint/cases/' \
-              | while IFS= read -r f; do [ -f "$f" ] && echo "$f"; done
-          )
-
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "No changed C/C++ files to format-check"
-            exit 0
+          format_diff=$(git diff --unified=0 --no-color --diff-filter=ACMR "$base"...HEAD \
+            -- '*.cpp' '*.hpp' '*.cc' '*.h' ':(exclude)scripts/lint/cases/**' \
+            | clang-format-diff-19 -p1 -binary clang-format-19)
+          if [ -n "$format_diff" ]; then
+            printf '%s\n' "$format_diff"
+            exit 1
           fi
-
-          clang-format-19 --dry-run --Werror "${files[@]}"
