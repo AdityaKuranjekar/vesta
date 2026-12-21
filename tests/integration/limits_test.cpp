@@ -208,7 +208,8 @@ TEST(INV_7, SlowConsumer) {
   Client slow(daemon.port(), 4096);
   ASSERT_EQ(status_of(slow.auth("acme", "test-secret")), "OK");
   slow.send(R"({"op":"GET","session_id":"fat"})");
-  const auto received = slow.drain(6000);
+  Client::idle(3000);
+  const auto received = slow.drain(1000);
   EXPECT_LT(received, 2U << 20);
   EXPECT_TRUE(slow.closed_by_peer());
 
