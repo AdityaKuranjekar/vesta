@@ -72,7 +72,10 @@ UT_CRASHFS.RenameWithoutDirSyncReverts T051
 UT_CRASHFS.SeedDeterminism T051
 UT_CRASHFS.SyncedWriteKept T051
 UT_CRASHFS.UnsyncedWriteLost T051
+UT_DELAYEDFS.ErrorsPassThroughWithoutDelay T205
+UT_DELAYEDFS.RealSleeperBlocks T205
 UT_DELAYEDFS.SeekPlusBandwidth T205
+UT_DELAYEDFS.WritesAndMetadataAreFree T205
 UT_ORACLE.AckedMustSurvive T054
 UT_ORACLE.ExtraOpsMustBeInflight T054
 UT_ORACLE.PrefixBySeq T054
