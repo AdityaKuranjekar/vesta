@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${ALLOW_FROZEN:-0}" = "1" ]; then
+  exit 0
+fi
+
+BLOCKED="$(git diff --cached --name-only | grep -E '^(include/vesta/|tests/fixtures/)' || true)"
+if [ -n "$BLOCKED" ]; then
+  echo "ERROR: staged edits to frozen paths are blocked (set ALLOW_FROZEN=1 only if authorized):" >&2
+  printf '%s\n' "$BLOCKED" >&2
+  exit 1
+fi
