@@ -21,10 +21,8 @@ CommitPipeline::CommitPipeline(fs::Fs& fs, const Options& options, Clock& clock,
       options_(options),
       clock_(clock),
       writer_(std::move(writer)),
-      retries_(std::move(retries)) {
-  root_ = std::make_shared<const Root>(
-      Root{std::make_shared<const SessionMap>(), retries_, 0});
-}
+      retries_(std::move(retries)),
+      index_(options.K, retries_) {}
 
 Result<std::unique_ptr<CommitPipeline>> CommitPipeline::create(fs::Fs& fs, const Options& options,
                                                                Clock& clock) {
@@ -49,14 +47,7 @@ Result<std::unique_ptr<CommitPipeline>> CommitPipeline::create(fs::Fs& fs, const
 }
 
 std::shared_ptr<const Root> CommitPipeline::root() const {
-  std::lock_guard lock(publish_mu_);
-  return root_;
-}
-
-void CommitPipeline::ensure_view() {
-  if (!view_) {
-    view_ = std::make_shared<SessionMap>(*root_->sessions);
-  }
+  return index_.root();
 }
 
 void CommitPipeline::run(std::vector<Submission> items) {
@@ -89,8 +80,7 @@ void CommitPipeline::fail(const Status& status) {
   held_.clear();
   inserts_.clear();
   staged_ops_.clear();
-  touched_.clear();
-  view_.reset();
+  index_.discard();
   appended_ = 0;
   for (auto& entry : held) {
     entry.done(make_error(Code::kOutcomeUnknown, status.msg));
@@ -130,12 +120,11 @@ bool CommitPipeline::stage(Submission& item) {
     return true;
   }
 
-  ensure_view();
   std::optional<session::SessionState> current;
   bool tombstoned = false;
   uint64_t head_version = 0;
-  if (const auto found = view_->find(key); found != view_->end()) {
-    current = *found->second;
+  if (const auto found = index_.find(key)) {
+    current = *found;
     tombstoned = current->versions.empty();
     if (!tombstoned) {
       head_version = current->versions.back()->version;
@@ -144,14 +133,11 @@ bool CommitPipeline::stage(Submission& item) {
   const int64_t now_ms = clock_.now_ms();
   auto applied = session::apply(current, tombstoned, m, now_ms, options_.limits);
   if (!applied) {
-    reply_error(item, applied.error(), touched_.contains(key));
+    reply_error(item, applied.error(), index_.touched(key));
     return true;
   }
   const bool deleting = m.kind == session::Mutation::Kind::kDelete;
-  session::SessionState next_state =
-      deleting ? std::move(*applied)
-               : session::prune(std::move(*applied), std::max<uint32_t>(options_.K, 1));
-  const uint64_t version = deleting ? head_version + 1 : next_state.versions.back()->version;
+  const uint64_t version = deleting ? head_version + 1 : applied->versions.back()->version;
 
   const uint64_t seq = writer_.next_seq();
   const session::MutationResult result{version, seq};
@@ -163,7 +149,7 @@ bool CommitPipeline::stage(Submission& item) {
   const auto encoded = wal::encode_record(header, payload);
   if (encoded.size() > options_.limits.max_record_bytes) {
     reply_error(item, make_status(Code::kLimitExceeded, "record exceeds max_record_bytes"),
-                touched_.contains(key));
+                index_.touched(key));
     return true;
   }
 
@@ -176,9 +162,7 @@ bool CommitPipeline::stage(Submission& item) {
     return false;
   }
 
-  ensure_view();
-  (*view_)[key] = std::make_shared<const session::SessionState>(std::move(next_state));
-  touched_.insert(key);
+  index_.stage(key, std::move(*applied), deleting);
   staged_ops_[op_key] = StagedOp{m.request_fingerprint, result};
   inserts_.push_back(RetryInsert{m.tenant, m.op_id, m.request_fingerprint, result, seq});
   held_.push_back(Held{std::move(item.done), result});
@@ -231,13 +215,7 @@ bool CommitPipeline::flush() {
     if (last_seq_ >= horizon) {
       retries_->expire_through(last_seq_ - horizon);
     }
-    auto published = std::make_shared<const Root>(
-        Root{view_ ? std::shared_ptr<const SessionMap>(view_) : root_->sessions, retries_,
-             last_seq_});
-    {
-      std::lock_guard lock(publish_mu_);
-      root_ = std::move(published);
-    }
+    index_.publish(retries_, last_seq_);
     if (options_.hooks.after_publish) {
       options_.hooks.after_publish();
     }
@@ -246,8 +224,6 @@ bool CommitPipeline::flush() {
   held_.clear();
   inserts_.clear();
   staged_ops_.clear();
-  touched_.clear();
-  view_.reset();
   appended_ = 0;
   if (options_.hooks.before_reply) {
     options_.hooks.before_reply();
