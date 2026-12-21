@@ -174,53 +174,73 @@ All components run locally on WSL2 Ubuntu (`ext4`) with zero cloud or paid API s
 
 ## 7. Results Ledger
 
-<!-- PNG pending (7b): assets/readme/bench-*.png, same figures as README.md "Benchmarks" -->
-
-Values in the block below are populated by scripts from `benchmarks/results/<sha>/`. No numbers are hand-entered or estimated.
+Figures match the README "Benchmarks" section and come from `benchmarks/results/2026-12-21/` and `docs/crash-report.md`. Anything not measured says `not run`.
 
 <!-- VESTA_STORY_RESULTS:START -->
 ### Provenance
 
 | Field | Value |
 |---|---|
-| Commit SHA | `TBD` |
-| Hardware | `TBD` (populated from `benchmarks/results/<sha>/machine.txt`) |
-| Kernel / Filesystem | `TBD` |
-| Build Preset | `TBD` |
+| Commit SHA | `67541c2` (dirty tree) |
+| Hardware | Intel i7-14700HX, 28 cores, 15 GiB RAM ([`machine.txt`](benchmarks/results/2026-12-21/machine.txt)) |
+| Kernel / Filesystem | Linux 6.18.33.2 WSL2, `ext4` |
+| Build Preset | Release |
+
+Caveats: WSL2 timing noise (12% to 49% cv in `bench_commit`), a dirty working tree, and single 5 s latency runs with no repetitions.
 
 ### Durability & Crash Verification
 
 | Check | Scope / Seeds | Result | Artifact |
 |---|---|---|---|
-| `CrashFs` (`INV-1`..`INV-11`) | `TBD` | `TBD` | `TBD` |
-| Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | `INV-1` | `TBD` | `TBD` |
-| LazyFS on WSL2 `ext4` | `TBD` | `TBD` | `benchmarks/results/<sha>/lazyfs/summary.json` |
-| libFuzzer (`wal`, `frame`, `json`, `snapshot`) | `TBD` | `TBD` | `TBD` |
-| Sanitizers (`asan`, `tsan`) & `clang-tidy` | `INV-1`..`INV-12`, `INV-16` | `TBD` | `TBD` |
+| `CrashFs` (`INV-1`) | 200 seeds | 0 failures, 0 lost acks | `docs/crash-report.md` |
+| `CrashFs` (`INV-3`, `INV-4`, `INV-9`, `INV-10`, `INV-11`) | ASan/UBSan CTest at `67541c2` | passed | `docs/crash-report.md` |
+| Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | LazyFS run | caught | `benchmarks/results/c50b6a3/lazyfs/summary.json` |
+| LazyFS on WSL2 `ext4` | 20 seeds, 800 acked ops | 20 of 20 passed, 0 lost acks | `benchmarks/results/c50b6a3/lazyfs/summary.json` |
+| libFuzzer (`wal`, `frame`, `json`, `snapshot`) | not run in this item | not run | n/a |
+| Sanitizers (`asan`, `tsan`) & `clang-tidy` | ASan/UBSan CTest only | TSan and tidy not run in this item | `docs/crash-report.md` |
+
+![Crash-testing proof card](assets/readme/proof_card.png)
 
 ### Commit Path Benchmark
 
+![Commit throughput](assets/readme/commit_throughput.png)
+
+![Commit latency](assets/readme/commit_latency.png)
+
 | Metric | Value | Source |
 |---|---|---|
-| Commit throughput (records/s) | `TBD` | `benchmarks/results/<sha>/bench_commit.json` |
-| Mean batch size (records/fsync) | `TBD` | `benchmarks/results/<sha>/bench_commit.json` |
-| Commit latency p50 / p99 | `TBD` | `benchmarks/results/<sha>/bench_commit.json` |
-| Recovery time median | `TBD` | `benchmarks/results/<sha>/summary.md` |
+| Commit throughput, batch 1 (records/s, median of 5) | 849 | `benchmarks/results/2026-12-21/bench_commit.json` |
+| Commit throughput, batch 64 (records/s, median of 5) | 13.2k (cv 49%, range 8.6k to 25.9k) | `benchmarks/results/2026-12-21/bench_commit.json` |
+| Syncs per batch | 1 | `benchmarks/results/2026-12-21/bench_commit.json` |
+| Peak closed-loop throughput | 9.9k ops/s at batch 64, 64 clients, 0.012 fsyncs/op | `benchmarks/results/2026-12-21/commit_latency.csv` |
+| Latency p50 / p99 / p999, batch 64, 64 clients | 6.16 ms / 10.7 ms / 22.9 ms | `benchmarks/results/2026-12-21/commit_latency.csv` |
+| Latency p50 / p99 / p999, batch 1, 1 client | 1.34 ms / 3.04 ms / 6.56 ms | `benchmarks/results/2026-12-21/commit_latency.csv` |
 
-### Cache Policy Comparison — Headline S3 Cell (25% Budget, 50 ms Simulated Cold Tier)
+### Recovery Time
 
-| Policy | Hit Rate | Byte Hit Rate | Resume Stall p50 (ms) | Resume Stall p95 (ms) | Resume Stall p99 (ms) | Wasted Prefetch (MiB) |
-|---|---:|---:|---:|---:|---:|---:|
-| `lru` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| `gdsf` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| `arc` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| `retention` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| `prefetch` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
+![Recovery time](assets/readme/recovery_time.png)
 
-### Noisy-Neighbor Isolation — S4 Check
+| WAL size | Recovery (3 runs) | Source |
+|---:|---:|---|
+| 1.7 MB | 25 to 27 ms | `benchmarks/results/2026-12-21/recovery_time.csv` |
+| 88.6 MB | 1.01 to 1.08 s | `benchmarks/results/2026-12-21/recovery_time.csv` |
+| 889 MB | 9.8 to 10.8 s | `benchmarks/results/2026-12-21/recovery_time.csv` |
 
-| Run | Quiet Tenant Hit Rate | Quiet Tenant Stall p95 (ms) | Quota Enforced | Source |
-|---|---:|---:|---|---|
-| Baseline | `TBD` | `TBD` | `TBD` | `benchmarks/results/<sha>/raw.csv` |
-| Noisy Tenant (`WAITING_TOOL` flood) | `TBD` | `TBD` | `TBD` | `benchmarks/results/<sha>/raw.csv` |
+### Cache Policy Comparison (S3 `toolwait`, 25% Budget, 50 ms Simulated Cold Tier)
+
+![Cache hit rate](assets/readme/cache_hit.png)
+
+| Policy | Hit Rate (mean of 3 seeds) | Byte Hit Rate | Resume Stall p50 / p95 / p99 | Wasted Prefetch |
+|---|---:|---|---|---|
+| `lru` | 2.6% | not run | not run | not run |
+| `gdsf` | 24.8% | not run | not run | not run |
+| `arc` | 2.0% | not run | not run | not run |
+| `retention` | 29.0% | not run | not run | not run |
+| `prefetch` | 40.1% | not run | not run | not run |
+
+Source: `benchmarks/results/2026-12-21/cache-grid/cache_hit.csv`. The perf phase completed 44 of 90 cells and is not quoted.
+
+### Noisy-Neighbor Isolation (S4 Check)
+
+Not run. The noisy scenario was not started, so no quiet-tenant hit rate, stall or quota figures exist.
 <!-- VESTA_STORY_RESULTS:END -->
