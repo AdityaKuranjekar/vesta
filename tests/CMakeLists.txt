@@ -50,6 +50,7 @@ if(VESTA_FUZZ)
   vesta_add_fuzz_target(fuzz_wal_decode ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/wal_fuzz.cpp vesta_wal)
   vesta_add_fuzz_target(fuzz_frame ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/frame_fuzz.cpp vesta_net)
   vesta_add_fuzz_target(fuzz_json ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/json_fuzz.cpp vesta_net)
+  vesta_add_fuzz_target(fuzz_snapshot ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/snapshot_fuzz.cpp vesta_storage vesta_net)
 endif()
 
 vesta_ctest(StorageQueue StorageQueue.*)
