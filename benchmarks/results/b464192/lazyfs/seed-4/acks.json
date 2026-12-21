@@ -1,0 +1,457 @@
+{
+  "acked": [
+    {
+      "index": 0,
+      "op": "CREATE",
+      "operation_id": "d7a56d3cfcf9a44dc716691acdaba1b8",
+      "session_id": "lazyfs-s4-0",
+      "version": 1,
+      "wal_seq": 1
+    },
+    {
+      "index": 1,
+      "op": "CREATE",
+      "operation_id": "a912646543c6977a5a43ac2753cf1017",
+      "session_id": "lazyfs-s4-1",
+      "version": 1,
+      "wal_seq": 2
+    },
+    {
+      "index": 2,
+      "op": "COMMIT",
+      "operation_id": "36abce666699a58c091affea6a87144a",
+      "session_id": "lazyfs-s4-0",
+      "version": 2,
+      "wal_seq": 3
+    },
+    {
+      "index": 3,
+      "op": "CREATE",
+      "operation_id": "69529006ad1a34d4b32b04a4b0c480ce",
+      "session_id": "lazyfs-s4-2",
+      "version": 1,
+      "wal_seq": 4
+    },
+    {
+      "index": 4,
+      "op": "CREATE",
+      "operation_id": "de42914527ff84318587312aa053524f",
+      "session_id": "lazyfs-s4-3",
+      "version": 1,
+      "wal_seq": 5
+    },
+    {
+      "index": 5,
+      "op": "COMMIT",
+      "operation_id": "a1ca08de85735dbb030cfff5063ccada",
+      "session_id": "lazyfs-s4-2",
+      "version": 2,
+      "wal_seq": 6
+    },
+    {
+      "index": 6,
+      "op": "COMMIT",
+      "operation_id": "92d9cff1d62e41efd0c560d1cf5e90dd",
+      "session_id": "lazyfs-s4-2",
+      "version": 3,
+      "wal_seq": 7
+    },
+    {
+      "index": 7,
+      "op": "COMMIT",
+      "operation_id": "a34e4c2970a5b43b38cb1b4e61c27842",
+      "session_id": "lazyfs-s4-0",
+      "version": 3,
+      "wal_seq": 8
+    },
+    {
+      "index": 8,
+      "op": "COMMIT",
+      "operation_id": "b69c90a20755f6a1b155ef70e8e9bb46",
+      "session_id": "lazyfs-s4-1",
+      "version": 2,
+      "wal_seq": 9
+    },
+    {
+      "index": 9,
+      "op": "COMMIT",
+      "operation_id": "ff160b95d4f48c9df885b2dc3e5fc73c",
+      "session_id": "lazyfs-s4-0",
+      "version": 4,
+      "wal_seq": 10
+    },
+    {
+      "index": 10,
+      "op": "COMMIT",
+      "operation_id": "f8ae69f4ccb9224926f620bc15c6daac",
+      "session_id": "lazyfs-s4-2",
+      "version": 4,
+      "wal_seq": 11
+    },
+    {
+      "index": 11,
+      "op": "COMMIT",
+      "operation_id": "fdaae2e4474eb371cf34c04a8793ed22",
+      "session_id": "lazyfs-s4-2",
+      "version": 5,
+      "wal_seq": 12
+    },
+    {
+      "index": 12,
+      "op": "COMMIT",
+      "operation_id": "7b8ea3c831d2e9cd4c7fdb5c958847ff",
+      "session_id": "lazyfs-s4-2",
+      "version": 6,
+      "wal_seq": 13
+    },
+    {
+      "index": 13,
+      "op": "COMMIT",
+      "operation_id": "bd8a44ad76797af887d74e26f5ba449b",
+      "session_id": "lazyfs-s4-0",
+      "version": 5,
+      "wal_seq": 14
+    },
+    {
+      "index": 14,
+      "op": "COMMIT",
+      "operation_id": "3b8e1e692bb1ef7d5b4270092f6a1438",
+      "session_id": "lazyfs-s4-3",
+      "version": 2,
+      "wal_seq": 15
+    },
+    {
+      "index": 15,
+      "op": "COMMIT",
+      "operation_id": "b7360d3ef3c69286a6c743359979b6c5",
+      "session_id": "lazyfs-s4-1",
+      "version": 3,
+      "wal_seq": 16
+    },
+    {
+      "index": 16,
+      "op": "COMMIT",
+      "operation_id": "81852867332077f6eccca4e60ee028a7",
+      "session_id": "lazyfs-s4-0",
+      "version": 6,
+      "wal_seq": 17
+    },
+    {
+      "index": 17,
+      "op": "SET_LIFECYCLE",
+      "operation_id": "2f302ba8a877a2785756acccdf1c94e6",
+      "session_id": "lazyfs-s4-2",
+      "version": 7,
+      "wal_seq": 18
+    },
+    {
+      "index": 18,
+      "op": "COMMIT",
+      "operation_id": "5d879ca73b5f28cd84109baf1a2d15cd",
+      "session_id": "lazyfs-s4-2",
+      "version": 8,
+      "wal_seq": 19
+    },
+    {
+      "index": 19,
+      "op": "COMMIT",
+      "operation_id": "a18d9a9ed88aac2040554ec457e8f1f7",
+      "session_id": "lazyfs-s4-2",
+      "version": 9,
+      "wal_seq": 20
+    },
+    {
+      "index": 20,
+      "op": "COMMIT",
+      "operation_id": "2c646fed6806f4635b55f23785984acc",
+      "session_id": "lazyfs-s4-0",
+      "version": 7,
+      "wal_seq": 21
+    },
+    {
+      "index": 21,
+      "op": "COMMIT",
+      "operation_id": "25cb53cf0f9b0fc546b470c8d9c28e61",
+      "session_id": "lazyfs-s4-1",
+      "version": 4,
+      "wal_seq": 22
+    },
+    {
+      "index": 22,
+      "op": "COMMIT",
+      "operation_id": "68668c70d1b8c10618a23814193ac008",
+      "session_id": "lazyfs-s4-0",
+      "version": 8,
+      "wal_seq": 23
+    },
+    {
+      "index": 23,
+      "op": "COMMIT",
+      "operation_id": "fe43cf58b711dbd3d7cf21130bcdcb15",
+      "session_id": "lazyfs-s4-3",
+      "version": 3,
+      "wal_seq": 24
+    },
+    {
+      "index": 24,
+      "op": "COMMIT",
+      "operation_id": "73e660ccffd4a5e2bc78aa5dcb893183",
+      "session_id": "lazyfs-s4-3",
+      "version": 4,
+      "wal_seq": 25
+    },
+    {
+      "index": 25,
+      "op": "COMMIT",
+      "operation_id": "d79cae29df55252d6af2ebb422fb3826",
+      "session_id": "lazyfs-s4-2",
+      "version": 10,
+      "wal_seq": 26
+    },
+    {
+      "index": 26,
+      "op": "COMMIT",
+      "operation_id": "71ec5f1cdab38b7c89ba45c9e8af30b7",
+      "session_id": "lazyfs-s4-3",
+      "version": 5,
+      "wal_seq": 27
+    },
+    {
+      "index": 27,
+      "op": "SET_LIFECYCLE",
+      "operation_id": "8c3a8f7739d94ec8190b52e9e5ab7e91",
+      "session_id": "lazyfs-s4-2",
+      "version": 11,
+      "wal_seq": 28
+    },
+    {
+      "index": 28,
+      "op": "COMMIT",
+      "operation_id": "2589ed9c44d1119e40342b716a684d64",
+      "session_id": "lazyfs-s4-1",
+      "version": 5,
+      "wal_seq": 29
+    },
+    {
+      "index": 29,
+      "op": "COMMIT",
+      "operation_id": "7ce31be2bd77ed17fd49ba1369590d67",
+      "session_id": "lazyfs-s4-1",
+      "version": 6,
+      "wal_seq": 30
+    },
+    {
+      "index": 30,
+      "op": "SET_LIFECYCLE",
+      "operation_id": "23168c95917baefcaa1ec87e4dcb37a9",
+      "session_id": "lazyfs-s4-0",
+      "version": 9,
+      "wal_seq": 31
+    },
+    {
+      "index": 31,
+      "op": "COMMIT",
+      "operation_id": "6a92092ce960cca6e94ea87a37c9e6ac",
+      "session_id": "lazyfs-s4-1",
+      "version": 7,
+      "wal_seq": 32
+    },
+    {
+      "index": 32,
+      "op": "COMMIT",
+      "operation_id": "ee4a17ff7eaaae73b80726e6b19b87cd",
+      "session_id": "lazyfs-s4-3",
+      "version": 6,
+      "wal_seq": 33
+    },
+    {
+      "index": 33,
+      "op": "COMMIT",
+      "operation_id": "2a527e6304f48b9f0bfb2507300ff327",
+      "session_id": "lazyfs-s4-0",
+      "version": 10,
+      "wal_seq": 34
+    },
+    {
+      "index": 34,
+      "op": "COMMIT",
+      "operation_id": "fe42994ca7def4213f6eabf2dd9f000c",
+      "session_id": "lazyfs-s4-1",
+      "version": 8,
+      "wal_seq": 35
+    },
+    {
+      "index": 35,
+      "op": "SET_LIFECYCLE",
+      "operation_id": "529ef3e0717717fe59ccb1a4b69bff49",
+      "session_id": "lazyfs-s4-1",
+      "version": 9,
+      "wal_seq": 36
+    },
+    {
+      "index": 36,
+      "op": "COMMIT",
+      "operation_id": "f270def34e4947216c20e4e0171f8cb5",
+      "session_id": "lazyfs-s4-0",
+      "version": 11,
+      "wal_seq": 37
+    },
+    {
+      "index": 37,
+      "op": "COMMIT",
+      "operation_id": "cac6f1df0da0c0e331d68d413657cc83",
+      "session_id": "lazyfs-s4-3",
+      "version": 7,
+      "wal_seq": 38
+    },
+    {
+      "index": 38,
+      "op": "COMMIT",
+      "operation_id": "b627dd0495c9d24d79bfc8f505521aca",
+      "session_id": "lazyfs-s4-1",
+      "version": 10,
+      "wal_seq": 39
+    },
+    {
+      "index": 39,
+      "op": "DELETE",
+      "operation_id": "2ccc4088e265622fc525aee2815353d3",
+      "session_id": "lazyfs-s4-3",
+      "version": 8,
+      "wal_seq": 40
+    }
+  ],
+  "acked_count": 40,
+  "expected_sessions": {
+    "lazyfs-s4-0": {
+      "checkpoints": {
+        "cp-3": 5,
+        "cp-5": 7,
+        "cp-8": 10,
+        "cp-9": 11
+      },
+      "deleted": false,
+      "exists": true,
+      "lifecycle": "RUNNING",
+      "session_id": "lazyfs-s4-0",
+      "state": {
+        "messages": [
+          {
+            "b64": "c2VlZC1vcC0zNi1wMi03MTU5",
+            "kind": "inline",
+            "length": 18
+          }
+        ],
+        "plan": [
+          {
+            "b64": "c2VlZC1vcC0zMy1wMS04ODEy",
+            "kind": "inline",
+            "length": 18
+          }
+        ],
+        "scratch": [
+          {
+            "b64": "c2VlZC1vcC0zNi1wMS04OTMy",
+            "kind": "inline",
+            "length": 18
+          }
+        ]
+      },
+      "version": 11
+    },
+    "lazyfs-s4-1": {
+      "checkpoints": {
+        "cp-7": 6
+      },
+      "deleted": false,
+      "exists": true,
+      "lifecycle": "COMPLETE",
+      "session_id": "lazyfs-s4-1",
+      "state": {
+        "messages": [
+          {
+            "b64": "c2VlZC1vcC0zOC1wMC04ODEw",
+            "kind": "inline",
+            "length": 18
+          }
+        ],
+        "scratch": [
+          {
+            "b64": "c2VlZC1vcC0zMS1wMS00NjIy",
+            "kind": "inline",
+            "length": 18
+          }
+        ],
+        "tool_state": [
+          {
+            "b64": "c2VlZC1vcC0xNS1wMC02MzI1",
+            "kind": "inline",
+            "length": 18
+          },
+          {
+            "b64": "c2VlZC1vcC0yMS1wMC04NzI1",
+            "kind": "inline",
+            "length": 18
+          },
+          {
+            "b64": "c2VlZC1vcC0zNC1wMS0xNTIw",
+            "kind": "inline",
+            "length": 18
+          }
+        ]
+      },
+      "version": 10
+    },
+    "lazyfs-s4-2": {
+      "checkpoints": {
+        "cp-2": 5,
+        "cp-3": 6,
+        "cp-6": 10
+      },
+      "deleted": false,
+      "exists": true,
+      "lifecycle": "COMPLETE",
+      "session_id": "lazyfs-s4-2",
+      "state": {
+        "messages": [
+          {
+            "b64": "c2VlZC1vcC0yNS1wMS02MTA4",
+            "kind": "inline",
+            "length": 18
+          }
+        ],
+        "plan": [
+          {
+            "b64": "c2VlZC1vcC0yNS1wMC0zNzY0",
+            "kind": "inline",
+            "length": 18
+          }
+        ],
+        "tool_state": [
+          {
+            "b64": "c2VlZC1vcC0xOS1wMC04NzM2",
+            "kind": "inline",
+            "length": 18
+          }
+        ]
+      },
+      "version": 11
+    },
+    "lazyfs-s4-3": {
+      "checkpoints": {},
+      "deleted": true,
+      "exists": false,
+      "lifecycle": "IDLE",
+      "session_id": "lazyfs-s4-3",
+      "state": {},
+      "version": 8
+    }
+  },
+  "inflight": [],
+  "inflight_count": 0,
+  "mode": "live",
+  "ops_planned": 40,
+  "schema_version": 1,
+  "seed": 4,
+  "tenant": "lazyfs-tenant"
+}
