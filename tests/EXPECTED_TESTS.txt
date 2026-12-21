@@ -82,3 +82,10 @@ UT_POSIXFS.LockExclusiveConflicts T050
 UT_POSIXFS.TruncateAndSize T050
 UT_POSIXFS.WriteReadRoundTrip T050
 UT_REPRO_LINE.PrintsReproCommand T054
+UT_SCHEMA.EncodeResponsesAndErrors T059
+UT_SCHEMA.ParseOpAllValidOps T059
+UT_SCHEMA.ParseOpRejectsInvalidAndUnknownFields T059
+UT_SCHEMA.RequestToMutationCommitAndCheckpoint T059
+UT_SCHEMA.RequestToMutationCreateAndDelete T059
+UT_SCHEMA.RequestToMutationRejectsBadInputs T059
+UT_SCHEMA.RequestToMutationSetLifecycle T059
