@@ -92,7 +92,6 @@ struct Cache::Impl {
   const uint64_t node_charge = entry_node_charge();
 };
 
-std::unique_ptr<CachePolicy> make_arc(uint64_t) { unimplemented("make_arc"); }
 
 Cache::Cache(CacheConfig config, PolicyFactory policy, Loader loader, CostModel cost, Clock& clock)
     : impl_(std::make_unique<Impl>(std::move(config), std::move(policy),
