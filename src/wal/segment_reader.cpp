@@ -5,13 +5,10 @@
 #include <algorithm>
 #include <charconv>
 #include <filesystem>
-#include <limits>
 #include <ranges>
 
 namespace vesta::wal {
 namespace {
-
-constexpr auto kMaxRecordSize = std::numeric_limits<uint32_t>::max();
 
 Status read_exact(fs::File& file, uint64_t offset, std::span<std::byte> out) {
   while (!out.empty()) {
@@ -28,48 +25,33 @@ Status read_exact(fs::File& file, uint64_t offset, std::span<std::byte> out) {
   return {};
 }
 
-uint64_t read_le(std::span<const std::byte> bytes) {
-  uint64_t value = 0;
-  for (auto byte : std::views::reverse(bytes)) {
-    value = (value << 8) | std::to_integer<uint64_t>(byte);
-  }
-  return value;
-}
-
-Result<Decoded> read_record(fs::File& file, uint64_t offset, uint64_t remaining, uint64_t epoch,
-                            uint64_t seq, std::vector<std::byte>& bytes) {
+Result<Decoded> read_record(fs::File& file, uint64_t offset, uint64_t remaining,
+                            RecordPosition expected, uint32_t max_record,
+                            std::vector<std::byte>& bytes) {
   bytes.resize(std::min<uint64_t>(remaining, kRecHeaderLen));
   if (auto status = read_exact(file, offset, bytes); !status.ok()) {
     return std::unexpected(status);
   }
-  auto decoded = decode_record(bytes, remaining == bytes.size(), kMaxRecordSize);
-  if (decoded.outcome != DecodeOutcome::kNeedMore || bytes.size() < kRecHeaderLen) {
+  const auto decoded = decode_record(bytes, remaining == bytes.size(), max_record, expected);
+  const auto length = decoded.hdr.total_size;
+  if (decoded.outcome != DecodeOutcome::kNeedMore || length == 0 || length > remaining) {
     return decoded;
   }
 
-  const std::span<const std::byte> header(bytes);
-  if (read_le(header.subspan(12, 8)) != epoch || read_le(header.subspan(20, 8)) != seq) {
-    decoded.outcome = DecodeOutcome::kCorrupt;
-    return decoded;
-  }
-  const auto length = read_le(header.subspan(8, 4));
-  if (length > remaining) {
-    return decoded;
-  }
   bytes.resize(length);
   if (auto status =
           read_exact(file, offset + kRecHeaderLen, std::span(bytes).subspan(kRecHeaderLen));
       !status.ok()) {
     return std::unexpected(status);
   }
-  return decode_record(bytes, length == remaining, kMaxRecordSize);
+  return decode_record(bytes, length == remaining, max_record, expected);
 }
 
 }
 
 Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_t from_seq,
                                      uint64_t expect_epoch, const std::array<std::byte, 16>& uuid,
-                                     const RecordVisitor& visitor) {
+                                     uint32_t max_record, const RecordVisitor& visitor) {
   const std::string directory = dir.empty() ? "." : dir;
   auto names = fs.list(directory);
   if (!names) {
@@ -91,6 +73,10 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
     if (first_seq >= from_seq) {
       segments.emplace_back(first_seq, name);
     }
+  }
+  if (segments.empty()) {
+    const auto path = std::filesystem::path(directory) / (std::to_string(from_seq) + ".wal");
+    return make_error(Code::kCorruption, path.string() + ": missing required WAL segment");
   }
   std::ranges::sort(segments);
 
@@ -127,7 +113,8 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
     uint64_t offset = kSegHeaderLen;
     while (offset < *size) {
       const auto record =
-          read_record(**file, offset, *size - offset, expect_epoch, next_seq, record_bytes);
+          read_record(**file, offset, *size - offset, RecordPosition{.epoch = expect_epoch, .seq = next_seq},
+                      max_record, record_bytes);
       if (!record) {
         return std::unexpected(record.error());
       }
@@ -155,9 +142,10 @@ Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir, uint64_
 }
 
 Result<ReplayResult> read_segments(fs::Fs& fs, const std::string& dir, uint64_t from_seq,
-                                   uint64_t expect_epoch, const std::array<std::byte, 16>& uuid) {
+                                   uint64_t expect_epoch, const std::array<std::byte, 16>& uuid,
+                                   uint32_t max_record) {
   std::vector<ReplayItem> items;
-  auto result = for_each_record(fs, dir, from_seq, expect_epoch, uuid,
+  auto result = for_each_record(fs, dir, from_seq, expect_epoch, uuid, max_record,
                                 [&items](const RecordHeader& header, std::string_view payload) {
                                   items.push_back({header, std::string(payload)});
                                   return Status{};

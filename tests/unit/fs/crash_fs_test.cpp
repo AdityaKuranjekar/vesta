@@ -253,7 +253,8 @@ TEST(UT_CRASHFS, UnsyncedWriteLost) {
   const auto payload = to_bytes("0123456789abcdef0123456789abcdef");
   bool saw_empty = false;
   bool saw_partial = false;
-  for (uint64_t seed = 1; seed <= 64; ++seed) {
+  bool saw_complete = false;
+  for (uint64_t seed = 1; seed <= 256; ++seed) {
     CrashFs fs(seed);
     auto f = fs.open("a.wal", OpenMode::kCreateExcl);
     ASSERT_TRUE(f.has_value());
@@ -262,15 +263,41 @@ TEST(UT_CRASHFS, UnsyncedWriteLost) {
     EXPECT_TRUE(fs.durable_bytes("a.wal")->empty());
     fs.crash(CrashMode::kPrefix);
     const auto after = read_whole_file(fs, "a.wal");
-    EXPECT_LT(after.size(), payload.size());
+    ASSERT_LE(after.size(), payload.size());
     EXPECT_TRUE(std::equal(after.begin(), after.end(), payload.begin()));
     saw_empty = saw_empty || after.empty();
-    saw_partial = saw_partial || !after.empty();
+    saw_partial = saw_partial || (!after.empty() && after.size() < payload.size());
+    saw_complete = saw_complete || after == payload;
   }
   EXPECT_TRUE(saw_empty);
   EXPECT_TRUE(saw_partial);
+  EXPECT_TRUE(saw_complete);
   verify_zero_tail_and_random_pages();
   verify_crash_point_and_faults();
+}
+
+TEST(UT_CRASHFS, UnsyncedTruncateCanSurvive) {
+  const auto payload = to_bytes("header-and-tail");
+  const auto truncated = to_bytes("header");
+  bool saw_original = false;
+  bool saw_truncated = false;
+  for (uint64_t seed = 1; seed <= 16; ++seed) {
+    CrashFs fs(seed);
+    auto file = fs.open("a.wal", OpenMode::kCreateExcl);
+    ASSERT_TRUE(file.has_value());
+    ASSERT_TRUE(fs.sync_dir(".").ok());
+    ASSERT_TRUE(write_all(**file, 0, payload).ok());
+    ASSERT_TRUE((*file)->sync_all().ok());
+    ASSERT_TRUE((*file)->truncate(truncated.size()).ok());
+
+    fs.crash(CrashMode::kPrefix);
+    const auto after = read_whole_file(fs, "a.wal");
+    EXPECT_TRUE(after == payload || after == truncated);
+    saw_original = saw_original || after == payload;
+    saw_truncated = saw_truncated || after == truncated;
+  }
+  EXPECT_TRUE(saw_original);
+  EXPECT_TRUE(saw_truncated);
 }
 
 TEST(UT_CRASHFS, SyncedWriteKept) {

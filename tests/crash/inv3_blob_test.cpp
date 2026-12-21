@@ -85,7 +85,7 @@ TEST(INV_3, BlobBeforeWal) {
   ASSERT_TRUE(writer->sync().ok());
   fs.crash();
 
-  const auto replay = wal::read_segments(fs, ".", 1, 1, {});
+  const auto replay = wal::read_segments(fs, ".", 1, 1, {}, 4U << 20);
   ASSERT_TRUE(replay.has_value());
   ASSERT_EQ(replay->items.size(), 1U);
   EXPECT_EQ(replay->items.front().payload, payload);

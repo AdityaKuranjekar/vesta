@@ -147,7 +147,7 @@ void crash_inode_prefix(FileInode& inode, std::mt19937_64& rng) {
                  ? std::max<uint64_t>(1, static_cast<uint64_t>(entry.data.size()))
                  : 1;
   }
-  uint64_t keep = (total == 0 || (rng() & 1ULL) == 0) ? 0 : (rng() % total);
+  uint64_t keep = (total == 0 || (rng() & 1ULL) == 0) ? 0 : (1 + (rng() % total));
   for (const auto& entry : inode.pending) {
     if (keep == 0) {
       break;

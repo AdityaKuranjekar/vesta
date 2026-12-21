@@ -13,6 +13,7 @@ struct SegmentWriter::Impl {
   uint64_t end_offset;
   uint64_t next_seq;
   bool sealed = false;
+  Status failure{};
 };
 
 SegmentWriter::SegmentWriter(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -89,6 +90,9 @@ Result<SegmentWriter> SegmentWriter::resume(fs::Fs& fs, std::string path, Segmen
 }
 
 Status SegmentWriter::append(std::span<const std::byte> encoded_record) {
+  if (!impl_->failure.ok()) {
+    return impl_->failure;
+  }
   if (impl_->sealed) {
     return make_status(Code::kInvalidArgument, "WAL segment is sealed");
   }
@@ -102,19 +106,24 @@ Status SegmentWriter::append(std::span<const std::byte> encoded_record) {
       decoded.hdr.seq != impl_->next_seq || decoded.hdr.epoch != impl_->header.epoch) {
     return make_status(Code::kInvalidArgument, "invalid record for WAL append");
   }
-  auto status = fs::write_all(*impl_->file, impl_->end_offset, encoded_record);
-  if (status.ok()) {
+  impl_->failure = fs::write_all(*impl_->file, impl_->end_offset, encoded_record);
+  if (impl_->failure.ok()) {
     impl_->end_offset += encoded_record.size();
     ++impl_->next_seq;
   }
-  return status;
+  return impl_->failure;
 }
 
-Status SegmentWriter::sync() { return impl_->file->sync_data(); }
+Status SegmentWriter::sync() {
+  if (impl_->failure.ok()) {
+    impl_->failure = impl_->file->sync_data();
+  }
+  return impl_->failure;
+}
 
 Status SegmentWriter::seal() {
   if (impl_->sealed) {
-    return {};
+    return impl_->failure;
   }
   auto status = sync();
   if (status.ok()) {

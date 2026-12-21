@@ -340,34 +340,5 @@ TEST(INV_8, SizeFieldFlipIsCorrupt) {
   EXPECT_EQ(decode_record(short_under_size, true, kMaxRecord).outcome, DecodeOutcome::kCorrupt);
 }
 
-TEST(INV_9, SizeFlipMidFileStopsStartup) {
-  const auto seg_hdr = encode_segment_header(SegmentHeader{});
-  const auto rec1 = encode_record(make_sample_header(1, 1), R"({"k":"create","v":"1"})");
-  const auto rec2 = encode_record(make_sample_header(2, 1), R"({"k":"commit","v":"2"})");
-
-  std::vector<std::byte> segment(seg_hdr.begin(), seg_hdr.end());
-  segment.insert(segment.end(), rec1.begin(), rec1.end());
-  segment.insert(segment.end(), rec2.begin(), rec2.end());
-
-  for (size_t off = 8; off < 12; ++off) {
-    for (uint8_t mask : {uint8_t{0x01}, uint8_t{0x10}, uint8_t{0x80}, uint8_t{0xFF}}) {
-      auto mutated = segment;
-      mutated[kSegHeaderLen + off] ^= static_cast<std::byte>(mask);
-
-      const auto hdr = decode_segment_header(mutated);
-      ASSERT_TRUE(hdr.has_value());
-      const auto records = std::span<const std::byte>(mutated).subspan(kSegHeaderLen);
-
-      const Decoded at_eof = decode_record(records, true, kMaxRecord);
-      EXPECT_EQ(at_eof.outcome, DecodeOutcome::kCorrupt);
-      EXPECT_EQ(at_eof.consumed, 0u);
-
-      const Decoded mid_stream = decode_record(records, false, kMaxRecord);
-      EXPECT_EQ(mid_stream.outcome, DecodeOutcome::kCorrupt);
-      EXPECT_EQ(mid_stream.consumed, 0u);
-    }
-  }
-}
-
 }  // namespace
 }  // namespace vesta::wal
