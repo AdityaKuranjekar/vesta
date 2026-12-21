@@ -69,7 +69,7 @@ target_link_libraries(vesta_net PUBLIC vesta_session vesta_cache vesta_metrics v
 
 add_executable(vestad apps/vestad/main.cpp apps/vestad/config.cpp)
 target_include_directories(vestad PRIVATE src)
-target_link_libraries(vestad PRIVATE vesta_warnings vesta_net vesta_cache vesta_session vesta_storage vesta_wal vesta_fs vesta_metrics Threads::Threads)
+target_link_libraries(vestad PRIVATE vesta_warnings vesta_net vesta_cache vesta_storage vesta_session vesta_wal vesta_fs vesta_metrics Threads::Threads)
 
 add_executable(vestactl apps/vestactl/main.cpp)
 target_link_libraries(vestactl PRIVATE vesta_warnings vesta_net vesta_fs Threads::Threads)
