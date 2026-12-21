@@ -40,13 +40,6 @@ Vesta records versioned session state and immutable payloads under explicit comp
 
 ## Quickstart
 
-Docker, two commands (compose file: [`compose.yaml`](compose.yaml)):
-
-```bash
-docker compose up -d --build
-bash scripts/demo/crash_commit.sh
-```
-
 Native build, then `vestad --init` to create the data directory and `vestad` to serve it. [`docker/vestad.conf`](docker/vestad.conf) lists every config key; the tenant token file format is shown in [`docker/tenants.example`](docker/tenants.example):
 
 ```bash
@@ -63,6 +56,27 @@ PYTHONPATH=sdk/python VESTA_PORT=<listen port> VESTA_TENANT=demo VESTA_TOKEN=ves
 ```
 
 Full scenario suite (S1 to S6): `bash scripts/demo/all.sh`.
+
+### Run with Docker
+
+From the repository root, build the image and start vestad, Prometheus, and Grafana with Docker Compose v2.
+
+```bash
+docker compose --profile monitoring build vesta
+docker compose --profile monitoring up -d
+docker compose --profile monitoring ps
+curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:9100/health
+PYTHONPATH=sdk/python VESTA_PORT=7070 VESTA_TENANT=demo VESTA_TOKEN=vesta-dev-token-demo \
+  python3 sdk/python/examples/quickstart.py
+```
+
+Open the [Vesta Overview dashboard](http://127.0.0.1:3000/d/vesta-overview) or [Prometheus](http://127.0.0.1:9090). The sample token is for the local demo.
+
+```bash
+docker compose --profile monitoring down
+```
+
+With the stack down, run the container crash and persistence check in an isolated Compose project with `bash scripts/verify/docker_smoke.sh`.
 
 ---
 

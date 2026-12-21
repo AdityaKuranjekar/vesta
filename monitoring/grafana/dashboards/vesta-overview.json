@@ -390,7 +390,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "vesta_recovery_seconds",
+          "expr": "vesta_recovery_seconds_sum",
           "legendFormat": "recovery",
           "refId": "A"
         }

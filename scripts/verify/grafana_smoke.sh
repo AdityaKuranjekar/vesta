@@ -236,7 +236,7 @@ for i in $(seq 1 30); do
 done
 
 echo "[grafana_smoke] verifying provisioned dashboard vesta-overview..."
-curl -fsS http://127.0.0.1:3000/api/dashboards/uid/vesta-overview | python3 -c '
+curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/api/dashboards/uid/vesta-overview | python3 -c '
 import json, sys
 payload = json.load(sys.stdin)
 dash = payload["dashboard"]
@@ -246,7 +246,7 @@ print("Grafana API dashboard vesta-overview OK: 8 panels")
 '
 
 echo "[grafana_smoke] verifying provisioned dashboard vesta-cache-study..."
-curl -fsS http://127.0.0.1:3000/api/dashboards/uid/vesta-cache-study | python3 -c '
+curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/api/dashboards/uid/vesta-cache-study | python3 -c '
 import json, sys
 payload = json.load(sys.stdin)
 dash = payload["dashboard"]

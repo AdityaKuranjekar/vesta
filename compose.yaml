@@ -42,7 +42,8 @@ services:
       - ./monitoring/rules:/etc/prometheus/rules:ro
       - prometheus-data:/prometheus
     depends_on:
-      - vesta
+      vesta:
+        condition: service_healthy
     networks:
       - vesta-net
 
