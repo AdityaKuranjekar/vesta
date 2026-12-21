@@ -1,0 +1,19 @@
+# LazyFS configuration for Vesta durability fault-injection (T154)
+# Pinned LazyFS repo: https://github.com/dsrhaslab/lazyfs
+# Pinned commit: 3edad01aa936b81fed9bd64e47e725fc5ef6c977
+# SPEC: docs/spec.md (INV-1, ADR-012)
+
+[faults]
+fifo_path = "/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-11/lazyfs.fifo"
+fifo_path_completed = "/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-11/lazyfs.fifo.completed"
+
+[cache]
+apply_eviction = false
+
+[cache.simple]
+custom_size = "0.5GB"
+blocks_per_page = 1
+
+[filesystem]
+logfile = "/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-11/lazyfs.log"
+log_all_operations = false

@@ -1,0 +1,18 @@
+{
+  "acked_count": 40,
+  "lost_acks": 1,
+  "mismatches": [
+    {
+      "error": "NOT_FOUND",
+      "expected_version": 14,
+      "reason": "acknowledged session missing after crash recovery",
+      "session_id": "lazyfs-s1-3"
+    }
+  ],
+  "mode": "live",
+  "recovery_ms": 107,
+  "schema_version": 1,
+  "seed": 1,
+  "status": "FAIL",
+  "verified_sessions": 3
+}
