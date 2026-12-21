@@ -14,6 +14,10 @@
 #include "vesta/session/model.h"
 #include "vesta/storage/root.h"
 
+namespace vesta::metrics {
+class Registry;
+}
+
 namespace vesta::storage {
 
 struct TestHooks {
@@ -37,6 +41,7 @@ struct Options {
   session::Limits limits;
   Clock* clock = nullptr;
   bool manual_writer = false;
+  metrics::Registry* metrics = nullptr;
   TestHooks hooks;
 };
 

@@ -101,3 +101,4 @@ UT_SCHEMA.RequestToMutationRejectsBadInputs T059
 UT_SCHEMA.RequestToMutationSetLifecycle T059
 IT_ENGINE.GetRejectsVersionAndCheckpointTogether T105
 IT_ENGINE.RecoversCommittedStateAfterCrash T105
+IT_ENGINE.ExternalizesLargeItemsAndSnapshotsAcrossRestart T158
