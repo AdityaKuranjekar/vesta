@@ -397,5 +397,5 @@ TEST(UT_CRASHFS, SeedDeterminism) {
   }
 }
 
-}  // namespace
-}  // namespace vesta::fs
+}
+}

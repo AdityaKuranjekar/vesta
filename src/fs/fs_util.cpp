@@ -20,7 +20,7 @@ std::string join_path(const std::string& dir, const std::string& name) {
   return dir + "/" + name;
 }
 
-}  // namespace
+}
 
 Status write_all(File& file, uint64_t off, std::span<const std::byte> data) {
   size_t written = 0;
@@ -81,4 +81,4 @@ Status atomic_publish(Fs& fs, const std::string& dir, const std::string& name,
   return fs.sync_dir(dir);
 }
 
-}  // namespace vesta::fs
+}

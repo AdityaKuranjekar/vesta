@@ -250,7 +250,7 @@ void crash_inode_random_pages(FileInode& inode, std::mt19937_64& rng) {
   inode.pending.clear();
 }
 
-}  // namespace
+}
 
 struct CrashFs::Impl {
   class CrashFile final : public File {
@@ -741,4 +741,4 @@ Status CrashFs::lock_exclusive(const std::string& lockfile) {
   return Status{};
 }
 
-}  // namespace vesta::fs
+}

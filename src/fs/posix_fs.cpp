@@ -94,6 +94,8 @@ class PosixFile final : public File {
   }
   PosixFile(const PosixFile&) = delete;
   PosixFile& operator=(const PosixFile&) = delete;
+  PosixFile(PosixFile&&) = delete;
+  PosixFile& operator=(PosixFile&&) = delete;
 
   Result<size_t> write_at(uint64_t off, std::span<const std::byte> data) override {
     if (data.empty()) {
@@ -176,6 +178,11 @@ class PosixFile final : public File {
 
 class PosixFs final : public Fs {
  public:
+  PosixFs() = default;
+  PosixFs(const PosixFs&) = delete;
+  PosixFs& operator=(const PosixFs&) = delete;
+  PosixFs(PosixFs&&) = delete;
+  PosixFs& operator=(PosixFs&&) = delete;
   ~PosixFs() override {
     std::lock_guard<std::mutex> lock(mu_);
     for (int fd : lock_fds_) {
@@ -293,7 +300,7 @@ class PosixFs final : public Fs {
   std::vector<int> lock_fds_;
 };
 
-}  // namespace
+}
 
 std::unique_ptr<Fs> make_posix_fs() { return std::make_unique<PosixFs>(); }
 
@@ -326,4 +333,4 @@ Result<std::array<std::byte, 16>> random_uuid() {
   return out;
 }
 
-}  // namespace vesta::fs
+}
