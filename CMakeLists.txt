@@ -49,21 +49,23 @@ endforeach()
 target_sources(vesta_storage PUBLIC FILE_SET CXX_MODULES FILES src/storage/gc.cpp)
 
 target_link_libraries(vesta_wal PUBLIC vesta_fs Crc32c::crc32c)
-target_link_libraries(vesta_storage PUBLIC vesta_wal vesta_fs PRIVATE OpenSSL::Crypto)
 get_target_property(session_sources vesta_session SOURCES)
 list(REMOVE_ITEM session_sources "${PROJECT_SOURCE_DIR}/src/session/model.cpp")
 set_property(TARGET vesta_session PROPERTY SOURCES ${session_sources})
 
-set(session_codec_sources
+set(vesta_json_sources
     "${PROJECT_SOURCE_DIR}/src/net/base64.cpp"
     "${PROJECT_SOURCE_DIR}/src/net/json.cpp")
 get_target_property(net_sources vesta_net SOURCES)
-list(REMOVE_ITEM net_sources ${session_codec_sources})
+list(REMOVE_ITEM net_sources ${vesta_json_sources})
 set_property(TARGET vesta_net PROPERTY SOURCES ${net_sources})
-target_sources(vesta_session PRIVATE ${session_codec_sources})
-target_link_libraries(vesta_session PUBLIC vesta_storage)
+add_library(vesta_json STATIC ${vesta_json_sources})
+target_include_directories(vesta_json PUBLIC ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(vesta_json PRIVATE vesta_warnings)
+target_link_libraries(vesta_storage PUBLIC vesta_wal vesta_fs PRIVATE vesta_json OpenSSL::Crypto)
+target_link_libraries(vesta_session PUBLIC vesta_storage PRIVATE vesta_json)
 target_link_libraries(vesta_cache PUBLIC vesta_storage)
-target_link_libraries(vesta_net PUBLIC vesta_session vesta_cache vesta_metrics asio::asio OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(vesta_net PUBLIC vesta_session vesta_cache vesta_metrics vesta_json asio::asio OpenSSL::SSL OpenSSL::Crypto)
 
 add_executable(vestad apps/vestad/main.cpp apps/vestad/config.cpp)
 target_include_directories(vestad PRIVATE src)
