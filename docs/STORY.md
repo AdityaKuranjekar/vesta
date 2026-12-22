@@ -174,19 +174,19 @@ All components run locally on WSL2 Ubuntu (`ext4`) with zero cloud or paid API s
 
 ## 7. Results Ledger
 
-Figures match the README "Benchmarks" section and come from `benchmarks/results/2026-12-21/` and `docs/testing/crash-report.md`. Anything not measured says `not run`.
+Figures match the README "Benchmarks" section and come from `benchmarks/results/2026-12-21/` (commit path, recovery), `benchmarks/results/2026-12-22/` (cache, noisy neighbour) and `docs/testing/crash-report.md`. Anything not measured says `not run`.
 
 <!-- VESTA_STORY_RESULTS:START -->
 ### Provenance
 
 | Field | Value |
 |---|---|
-| Commit SHA | `67541c2` (dirty tree) |
+| Commit SHA (commit path, recovery) | `67541c2` (dirty tree) |
 | Hardware | Intel i7-14700HX, 28 cores, 15 GiB RAM ([`machine.txt`](../benchmarks/results/2026-12-21/machine.txt)) |
 | Kernel / Filesystem | Linux 6.18.33.2 WSL2, `ext4` |
 | Build Preset | Release |
 
-Caveats: WSL2 timing noise (12% to 49% cv in `bench_commit`), a dirty working tree, and single 5 s latency runs with no repetitions.
+Caveats: WSL2 timing noise (10% to 49% cv in `bench_commit`), a dirty working tree, and single 5 s latency runs with no repetitions.
 
 ### Durability & Crash Verification
 
@@ -226,21 +226,45 @@ Caveats: WSL2 timing noise (12% to 49% cv in `bench_commit`), a dirty working tr
 | 88.6 MB | 1.01 to 1.08 s | `benchmarks/results/2026-12-21/recovery_time.csv` |
 | 889 MB | 9.8 to 10.8 s | `benchmarks/results/2026-12-21/recovery_time.csv` |
 
-### Cache Policy Comparison (S3 `toolwait`, 25% Budget, 50 ms Simulated Cold Tier)
+### Cache Policy Comparison (S3 `toolwait`, Simulated Cold Tier)
 
-![Cache hit rate](../assets/readme/cache_hit.png)
+![Cache hit rate by policy and budget](../assets/readme/cache_hit.png)
 
-| Policy | Hit Rate (mean of 3 seeds) | Byte Hit Rate | Resume Stall p50 / p95 / p99 | Wasted Prefetch |
-|---|---:|---|---|---|
-| `lru` | 2.6% | not run | not run | not run |
-| `gdsf` | 24.8% | not run | not run | not run |
-| `arc` | 2.0% | not run | not run | not run |
-| `retention` | 29.0% | not run | not run | not run |
-| `prefetch` | 40.1% | not run | not run | not run |
+*Server, WAL, blobs and cache arenas run real `vestad` code; the slow cold tier is **simulated** via `DelayedFs` and agent lifecycles come from seeded synthetic `toolwait` traces (`scripts/bench/tracegen.py`). Measured at `196c18e` on a **dirty** tree with other work loading the machine ([`machine.txt`](../benchmarks/results/2026-12-22/machine.txt), [`STATUS.md`](../benchmarks/results/2026-12-22/STATUS.md)).*
 
-Source: `benchmarks/results/2026-12-21/cache-grid/cache_hit.csv`. The perf phase completed 44 of 90 cells and is not quoted.
+Hit rate, mean of 3 seeds, 50 ms cold tier ([`hit_cells.csv`](../benchmarks/results/2026-12-22/cache-grid/hit_cells.csv), 90 of 90 cells):
 
-### Noisy-Neighbor Isolation (S4 Check)
+| Policy | 10% budget | 25% budget | 50% budget |
+|---|---:|---:|---:|
+| `lru` | 0.4% | 2.6% | 11.0% |
+| `arc` | 0.3% | 1.9% | 11.5% |
+| `gdsf` | 18.9% | 24.8% | 29.6% |
+| `retention` | 22.7% | 29.0% | 34.2% |
+| `prefetch` | 38.5% | 40.1% | 40.1% |
 
-Not run. The noisy scenario was not started, so no quiet-tenant hit rate, stall or quota figures exist.
+25% budget, 50 ms cold tier, same file:
+
+| Policy | Byte hit rate | Stall p50 / p95 / p99 (ms) | Wasted prefetch (MB) |
+|---|---:|---:|---:|
+| `lru` | 2.5% | 50.9 / 85.0 / 98.7 | 0.0 |
+| `arc` | 1.8% | 51.0 / 85.3 / 98.7 | 0.0 |
+| `gdsf` | 3.5% | 0.0 / 85.7 / 98.8 | 0.0 |
+| `retention` | 7.4% | 0.0 / 85.2 / 98.7 | 0.0 |
+| `prefetch` | 39.5% | 0.0 / 0.0 / 0.0 | 25.9 |
+
+At a 10% budget `prefetch` wasted 1.06 GB of prefetched bytes and its p99 stall was 95.2 ms (means of 3 seeds).
+
+#### Throughput and RSS (grid gate: not met)
+
+The full 90-cell throughput/RSS grid has **not completed**: 54 of 90 serial cells ran, covering `lru`, `arc` and `gdsf` only, so `raw.csv` and `summary.md` were not produced and there is no throughput or RSS result for `retention` or `prefetch`. The run was stopped twice from outside the benchmark (low host memory, then a time limit). Means of 6 cells (3 seeds x 2 cold latencies), noisy because of the other load ([`perf_cells.csv`](../benchmarks/results/2026-12-22/cache-grid/perf_cells.csv)):
+
+| Policy | 10% budget | 25% budget | 50% budget |
+|---|---:|---:|---:|
+| `lru` | 712 ops/s, 302 MB | 747 ops/s, 542 MB | 657 ops/s, 889 MB |
+| `arc` | 712 ops/s, 267 MB | 813 ops/s, 536 MB | 869 ops/s, 886 MB |
+| `gdsf` | 583 ops/s, 269 MB | 480 ops/s, 528 MB | 618 ops/s, 927 MB |
+
+#### Noisy-neighbour isolation (one run)
+
+With tenant-b marking every session `WAITING_TOOL`, tenant-a's hit rate (28.7%), byte hit rate and resume stall p50/p95/p99 (0 / 86.5 / 98.8 ms) were identical to the run without it ([`retention_1.csv`](../benchmarks/results/2026-12-22/noisy-isolation/retention_1.csv): 1000 sessions, 60 s, 25% budget, 50 ms cold). This is the `retention` policy with one seed; the 15-cell noisy scenario and the other 14 isolation runs were not run. Rerun this check with `scripts/demo/noisy.sh --policy retention --sessions 1000 --duration 60 --budget 25 --cold 50 --seed 1`.
 <!-- VESTA_STORY_RESULTS:END -->
