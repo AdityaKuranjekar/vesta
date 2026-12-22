@@ -9,7 +9,8 @@ if ! command -v "$tidy" >/dev/null 2>&1 || [ ! -f build/asan/compile_commands.js
   exit 0
 fi
 
-ref=main
+ref=origin/main
+git rev-parse --verify -q "$ref" >/dev/null || ref=main
 git rev-parse --verify -q "$ref" >/dev/null || ref=HEAD
 base=$(git merge-base "$ref" HEAD)
 mapfile -t changed < <(git diff --name-only --diff-filter=d "$base" HEAD -- 'src/*.cpp' 'apps/*.cpp')
@@ -36,7 +37,7 @@ diagnostics() {
     exit "$status"
   fi
   { grep -E ':[0-9]+:[0-9]+: (warning|error):' "$tmp/raw" || true; } |
-    sed "s#$tree/##g" | sort -u | sed -E 's#:[0-9]+:[0-9]+:#:#' | sort
+    sed -e "s#$tree/##g" -e "s#$root/##g" | sort -u | sed -E 's#:[0-9]+:[0-9]+:#:#' | sort
 }
 
 existing=()

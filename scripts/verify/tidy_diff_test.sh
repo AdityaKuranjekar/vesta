@@ -10,12 +10,13 @@ cd "$repo"
 git init -q -b main
 git config user.name test
 git config user.email test@example.invalid
-mkdir -p src scripts/verify build/asan
+mkdir -p src scripts/verify build/asan build/dep/include
+printf 'inline int dep_value() { return 4321; }\n' >build/dep/include/dep.h
 cp "$script" scripts/verify/tidy_diff.sh
-printf "Checks: '-*,readability-magic-numbers'\n" >.clang-tidy
-printf 'int old_value() { return 1234; }\n' >src/a.cpp
-printf '[{"directory":"%s/build/asan","command":"clang++ -c %s/src/a.cpp","file":"%s/src/a.cpp"}]\n' \
-  "$repo" "$repo" "$repo" >build/asan/compile_commands.json
+printf "Checks: '-*,readability-magic-numbers'\nHeaderFilterRegex: '(include|src)/.*'\n" >.clang-tidy
+printf '#include "dep.h"\nint old_value() { return 1234; }\n' >src/a.cpp
+printf '[{"directory":"%s/build/asan","command":"clang++ -I%s/build/dep/include -c %s/src/a.cpp","file":"%s/src/a.cpp"}]\n' \
+  "$repo" "$repo" "$repo" "$repo" >build/asan/compile_commands.json
 git add .clang-tidy src scripts
 git commit -q -m base
 git checkout -q -b change
