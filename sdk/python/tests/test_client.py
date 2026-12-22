@@ -6,11 +6,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from pathlib import Path
 import socketserver
 import struct
 import threading
 import unittest
+from pathlib import Path
 from typing import Any
 
 from vesta import (
@@ -45,7 +45,6 @@ from vesta import (
     encode_u64,
     generate_operation_id,
 )
-
 
 _FIXTURES_DIR = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "frames"
 

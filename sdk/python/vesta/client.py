@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
 import json
 import os
 import re
 import socket
 import struct
-from typing import Any
+from dataclasses import dataclass
+from types import TracebackType
+from typing import TYPE_CHECKING, Any
 
 from .errors import (
     OutcomeUnknown,
@@ -18,6 +19,9 @@ from .errors import (
     VestaConnectionError,
     error_from_response,
 )
+
+if TYPE_CHECKING:
+    from typing import Self
 
 HEADER_STRUCT = struct.Struct(">IBBQ")
 HEADER_SIZE = HEADER_STRUCT.size
@@ -239,11 +243,16 @@ class VestaClient:
         self._next_req_id = 1
         self._authenticated = False
 
-    def __enter__(self) -> VestaClient:
+    def __enter__(self) -> Self:
         self.connect()
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.close()
 
     def connect(self) -> None:
