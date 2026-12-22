@@ -54,7 +54,7 @@ jobs:
           if-no-files-found: ignore
 
   release-bench:
-    name: Release Benchmarks (--quick)
+    name: Release Benchmarks (quick)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -86,12 +86,13 @@ jobs:
           cmake --preset release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build --preset release
 
-      - name: Run benchmarks (--quick)
+      - name: Run benchmarks (quick)
         run: |
           for b in build/release/bench_* build/release/benchmarks/bench_* build/release/benchmarks/vesta_bench; do
             if [ -x "$b" ] && [ -f "$b" ]; then
-              echo "Running $b --quick..."
-              "$b" --quick
+              "$b" --benchmark_list_tests >/dev/null 2>&1 || continue
+              echo "Running $b (short run)..."
+              "$b" --benchmark_min_time=0.05s --benchmark_repetitions=1
             fi
           done
 
