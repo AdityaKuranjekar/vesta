@@ -4,7 +4,7 @@ This walkthrough traces the end-to-end commit pipeline, copy-on-write index publ
 
 - **Public headers:** [`include/vesta/storage/engine.h`](../../include/vesta/storage/engine.h), [`include/vesta/storage/manifest.h`](../../include/vesta/storage/manifest.h), [`include/vesta/storage/retry_table.h`](../../include/vesta/storage/retry_table.h), [`include/vesta/storage/root.h`](../../include/vesta/storage/root.h)
 - **Implementations:** [`src/storage/engine.cpp`](../../src/storage/engine.cpp), [`src/storage/queue.cpp`](../../src/storage/queue.cpp), [`src/storage/commit_pipeline.cpp`](../../src/storage/commit_pipeline.cpp), [`src/storage/index.cpp`](../../src/storage/index.cpp), [`src/storage/recovery.cpp`](../../src/storage/recovery.cpp), [`src/storage/snapshot.cpp`](../../src/storage/snapshot.cpp), [`src/storage/blob_store.cpp`](../../src/storage/blob_store.cpp), [`src/storage/gc.cpp`](../../src/storage/gc.cpp), [`src/storage/retry_table.cpp`](../../src/storage/retry_table.cpp), [`src/storage/manifest.cpp`](../../src/storage/manifest.cpp)
-- **Invariants:** [`docs/invariants.md`](../invariants.md) (`INV-1` through `INV-11`)
+- **Invariants:** [`docs/testing/invariants.md`](../testing/invariants.md) (`INV-1` through `INV-11`)
 
 ---
 

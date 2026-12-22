@@ -4,7 +4,7 @@ This walkthrough traces Vesta's WAL v1 byte layout, CRC32C framing, segment life
 
 - **Public headers:** [`include/vesta/wal/format.h`](../../include/vesta/wal/format.h), [`include/vesta/wal/segment_writer.h`](../../include/vesta/wal/segment_writer.h), [`include/vesta/wal/segment_reader.h`](../../include/vesta/wal/segment_reader.h)
 - **Implementations:** [`src/wal/format.cpp`](../../src/wal/format.cpp), [`src/wal/crc.cpp`](../../src/wal/crc.cpp), [`src/wal/segment_writer.cpp`](../../src/wal/segment_writer.cpp), [`src/wal/segment_reader.cpp`](../../src/wal/segment_reader.cpp)
-- **Diagrams & invariants:** [`docs/wal_layout.mmd`](../wal_layout.mmd), [`docs/invariants.md`](../invariants.md) (`INV-3`, `INV-8`, `INV-9`)
+- **Diagrams & invariants:** [`docs/architecture/wal_layout.mmd`](wal_layout.mmd), [`docs/testing/invariants.md`](../testing/invariants.md) (`INV-3`, `INV-8`, `INV-9`)
 
 ---
 

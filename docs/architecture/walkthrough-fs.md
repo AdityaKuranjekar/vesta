@@ -4,7 +4,7 @@ This walkthrough traces Vesta's persistence seam (`vesta::fs`), showing how ever
 
 - **Public headers:** [`include/vesta/fs/fs.h`](../../include/vesta/fs/fs.h), [`include/vesta/fs/crash_fs.h`](../../include/vesta/fs/crash_fs.h)
 - **Implementations:** [`src/fs/posix_fs.cpp`](../../src/fs/posix_fs.cpp), [`src/fs/fs_util.cpp`](../../src/fs/fs_util.cpp), [`src/fs/crash_fs.cpp`](../../src/fs/crash_fs.cpp)
-- **Design & invariants:** [`docs/adr/ADR-002.md`](../adr/ADR-002.md), [`docs/invariants.md`](../invariants.md) (`INV-1`, `INV-4`), [`docs/testing/lazyfs.md`](../testing/lazyfs.md)
+- **Design & invariants:** [`docs/design/adr/ADR-002.md`](../design/adr/ADR-002.md), [`docs/testing/invariants.md`](../testing/invariants.md) (`INV-1`, `INV-4`), [`docs/testing/lazyfs.md`](../testing/lazyfs.md)
 
 ---
 

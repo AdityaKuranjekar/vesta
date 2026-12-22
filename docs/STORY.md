@@ -52,7 +52,7 @@ flowchart LR
   P -. "v1.1" .-> F["Peer Stream & Follower ACK"]
 ```
 
-Standalone source: [`docs/architecture.mmd`](architecture.mmd).
+Standalone source: [`docs/architecture/architecture.mmd`](architecture/architecture.mmd).
 
 Asio I/O threads frame length-prefixed JSON requests, check byte caps before allocation, and authenticate each connection to one tenant via constant-time token comparison (`CRYPTO_memcmp`). Mutations enter a bounded MPSC queue (capped by count and bytes; excess load gets `BUSY` at admission). The single writer collects a batch up to `batch_max_records` or `batch_max_us` (default 1 ms), validates retry identity and version CAS under striped session locks, and executes all disk I/O outside the publication lock.
 
@@ -88,7 +88,7 @@ sequenceDiagram
 
 ### On-Disk WAL Layout and Recovery: Torn Tail vs. Mid-File Corruption
 
-All on-disk integers are unsigned little-endian, encoded with explicit byte shifts (no native struct serialization). Each segment file `<first_seq>.wal` starts with a 48-byte `VESTAWAL` header followed by zero or more `52 + P`-byte `VREC` records, each protected by both a 4-byte header CRC32C (covering bytes `0..43`) and a 4-byte trailing CRC32C (covering bytes `0..47+P`). Standalone byte layout: [`docs/wal_layout.mmd`](wal_layout.mmd).
+All on-disk integers are unsigned little-endian, encoded with explicit byte shifts (no native struct serialization). Each segment file `<first_seq>.wal` starts with a 48-byte `VESTAWAL` header followed by zero or more `52 + P`-byte `VREC` records, each protected by both a 4-byte header CRC32C (covering bytes `0..43`) and a 4-byte trailing CRC32C (covering bytes `0..47+P`). Standalone byte layout: [`docs/architecture/wal_layout.mmd`](architecture/wal_layout.mmd).
 
 Recovery draws a strict line between an interrupted append and real corruption:
 
@@ -110,7 +110,7 @@ Vesta proves durability and correctness across six layers:
 3. **LazyFS on WSL2 `ext4`.** `scripts/crash/lazyfs_run.sh` mounts a FUSE-backed [LazyFS](https://github.com/dsrhaslab/lazyfs) volume over native WSL2 `ext4`, runs real `vestad` workloads via the Python SDK, sends `lazyfs::clear-cache` to drop un-fsynced page-cache writes, kills `vestad` with `kill -9`, remounts, and verifies zero lost acknowledgments—plus a matching LazyFS negative-control run.
 4. **Fuzzing.** Four libFuzzer targets (`fuzz_wal`, `fuzz_frame`, `fuzz_json`, `fuzz_snapshot`) run under ASan/UBSan via `scripts/fuzz/run_all.sh` against golden fixtures and mutated corpora.
 5. **Sanitizers and static analysis.** Every candidate runs `debug` (GCC 14), `asan` (Clang 19 ASan + UBSan), `tsan` (Clang 19 TSan), `clang-tidy` (zero new warnings via `scripts/verify/tidy_diff.sh`), `scripts/lint/vesta_lint.py`, and `scripts/verify/syscall_guard.sh`.
-6. **Executable invariants (`INV-1`..`INV-16`).** Every guarantee in `docs/invariants.md` is registered verbatim as a CTest target (`INV-1`..`INV-12` and `INV-16` gate v1.0.0; `INV-13`..`INV-15` gate v1.1 replication). Every seeded failure prints a copy-pasteable reproduction line:
+6. **Executable invariants (`INV-1`..`INV-16`).** Every guarantee in `docs/testing/invariants.md` is registered verbatim as a CTest target (`INV-1`..`INV-12` and `INV-16` gate v1.0.0; `INV-13`..`INV-15` gate v1.1 replication). Every seeded failure prints a copy-pasteable reproduction line:
 
 ```text
 REPRO: ctest --preset asan -R '^INV-1$' -- --seed=<n>
@@ -174,7 +174,7 @@ All components run locally on WSL2 Ubuntu (`ext4`) with zero cloud or paid API s
 
 ## 7. Results Ledger
 
-Figures match the README "Benchmarks" section and come from `benchmarks/results/2026-12-21/` and `docs/crash-report.md`. Anything not measured says `not run`.
+Figures match the README "Benchmarks" section and come from `benchmarks/results/2026-12-21/` and `docs/testing/crash-report.md`. Anything not measured says `not run`.
 
 <!-- VESTA_STORY_RESULTS:START -->
 ### Provenance
@@ -182,7 +182,7 @@ Figures match the README "Benchmarks" section and come from `benchmarks/results/
 | Field | Value |
 |---|---|
 | Commit SHA | `67541c2` (dirty tree) |
-| Hardware | Intel i7-14700HX, 28 cores, 15 GiB RAM ([`machine.txt`](benchmarks/results/2026-12-21/machine.txt)) |
+| Hardware | Intel i7-14700HX, 28 cores, 15 GiB RAM ([`machine.txt`](../benchmarks/results/2026-12-21/machine.txt)) |
 | Kernel / Filesystem | Linux 6.18.33.2 WSL2, `ext4` |
 | Build Preset | Release |
 
@@ -192,20 +192,20 @@ Caveats: WSL2 timing noise (12% to 49% cv in `bench_commit`), a dirty working tr
 
 | Check | Scope / Seeds | Result | Artifact |
 |---|---|---|---|
-| `CrashFs` (`INV-1`) | 200 seeds | 0 failures, 0 lost acks | `docs/crash-report.md` |
-| `CrashFs` (`INV-3`, `INV-4`, `INV-9`, `INV-10`, `INV-11`) | ASan/UBSan CTest at `67541c2` | passed | `docs/crash-report.md` |
+| `CrashFs` (`INV-1`) | 200 seeds | 0 failures, 0 lost acks | `docs/testing/crash-report.md` |
+| `CrashFs` (`INV-3`, `INV-4`, `INV-9`, `INV-10`, `INV-11`) | ASan/UBSan CTest at `67541c2` | passed | `docs/testing/crash-report.md` |
 | Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | LazyFS run | caught | `benchmarks/results/c50b6a3/lazyfs/summary.json` |
 | LazyFS on WSL2 `ext4` | 20 seeds, 800 acked ops | 20 of 20 passed, 0 lost acks | `benchmarks/results/c50b6a3/lazyfs/summary.json` |
 | libFuzzer (`wal`, `frame`, `json`, `snapshot`) | not run in this item | not run | n/a |
-| Sanitizers (`asan`, `tsan`) & `clang-tidy` | ASan/UBSan CTest only | TSan and tidy not run in this item | `docs/crash-report.md` |
+| Sanitizers (`asan`, `tsan`) & `clang-tidy` | ASan/UBSan CTest only | TSan and tidy not run in this item | `docs/testing/crash-report.md` |
 
-![Crash-testing proof card](assets/readme/proof_card.png)
+![Crash-testing proof card](../assets/readme/proof_card.png)
 
 ### Commit Path Benchmark
 
-![Commit throughput](assets/readme/commit_throughput.png)
+![Commit throughput](../assets/readme/commit_throughput.png)
 
-![Commit latency](assets/readme/commit_latency.png)
+![Commit latency](../assets/readme/commit_latency.png)
 
 | Metric | Value | Source |
 |---|---|---|
@@ -218,7 +218,7 @@ Caveats: WSL2 timing noise (12% to 49% cv in `bench_commit`), a dirty working tr
 
 ### Recovery Time
 
-![Recovery time](assets/readme/recovery_time.png)
+![Recovery time](../assets/readme/recovery_time.png)
 
 | WAL size | Recovery (3 runs) | Source |
 |---:|---:|---|
@@ -228,7 +228,7 @@ Caveats: WSL2 timing noise (12% to 49% cv in `bench_commit`), a dirty working tr
 
 ### Cache Policy Comparison (S3 `toolwait`, 25% Budget, 50 ms Simulated Cold Tier)
 
-![Cache hit rate](assets/readme/cache_hit.png)
+![Cache hit rate](../assets/readme/cache_hit.png)
 
 | Policy | Hit Rate (mean of 3 seeds) | Byte Hit Rate | Resume Stall p50 / p95 / p99 | Wasted Prefetch |
 |---|---:|---|---|---|
