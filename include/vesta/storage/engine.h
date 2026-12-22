@@ -1,6 +1,8 @@
 // engine: durable group-commit storage engine
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
