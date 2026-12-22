@@ -36,7 +36,7 @@ struct RecoveredStore {
   bool repaired_tail = false;
 };
 
-[[nodiscard]] Result<RecoveredStore> recover_store(fs::Fs& fs, const std::string& dir,
+[[nodiscard]] Result<RecoveredStore> recover_store(fs::Fs& filesystem, const std::string& dir,
                                                    const RecoveryOptions& options);
 
 }

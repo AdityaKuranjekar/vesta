@@ -1,8 +1,4 @@
 // queue: bounded mutation admission and single-writer batch collection
-#include "vesta/storage/engine.h"
-
-#include "commit_pipeline.h"
-
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -10,6 +6,9 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#include "commit_pipeline.h"
+#include "vesta/storage/engine.h"
 
 namespace vesta::storage {
 
@@ -41,7 +40,7 @@ uint64_t mutation_bytes(const session::Mutation& mutation) {
 
 struct Engine::Impl {
   explicit Impl(Options opts)
-      : options(std::move(opts)), clock(options.clock ? *options.clock : real_clock) {}
+      : options(std::move(opts)), clock((options.clock != nullptr) ? *options.clock : real_clock) {}
 
   Code enqueue(Pending& item) {
     {
@@ -61,8 +60,8 @@ struct Engine::Impl {
     return Code::kOk;
   }
 
-  void report_queue() {
-    if (options.metrics) {
+  void report_queue() const {
+    if (options.metrics != nullptr) {
       options.metrics->gauge("vesta_queue_depth").set(static_cast<int64_t>(pending.size()));
       options.metrics->gauge("vesta_queue_bytes").set(static_cast<int64_t>(queued_bytes));
     }
@@ -79,9 +78,9 @@ struct Engine::Impl {
     }
 
     const int64_t start = clock.steady_us();
-    const auto deadline = std::chrono::steady_clock::now() +
-                          std::chrono::microseconds(options.batch_max_us);
-    do {
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::microseconds(options.batch_max_us);
+    while (true) {
       batch.push_back(std::move(pending.front()));
       queued_bytes -= batch.back().bytes;
       pending.pop_front();
@@ -96,12 +95,15 @@ struct Engine::Impl {
       if (expired()) {
         break;
       }
-      if (wait && pending.empty() &&
-          (!ready.wait_until(lock, deadline, [this] { return !pending.empty() || !open; }) ||
-           expired())) {
+      if (wait && pending.empty() && (!ready.wait_until(lock, deadline, [this] {
+            return !pending.empty() || !open;
+          }) || expired())) {
         break;
       }
-    } while (!pending.empty());
+      if (pending.empty()) {
+        break;
+      }
+    }
     report_queue();
     return batch;
   }
@@ -114,7 +116,8 @@ struct Engine::Impl {
     std::vector<Submission> submissions;
     submissions.reserve(batch.size());
     for (auto& item : batch) {
-      submissions.push_back(Submission{std::move(item.mutation), std::move(item.done)});
+      submissions.push_back(
+          Submission{.mutation = std::move(item.mutation), .done = std::move(item.done)});
     }
     pipeline->run(std::move(submissions));
     return true;
@@ -136,7 +139,7 @@ Engine::Engine(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 Engine::~Engine() { shutdown(); }
 
-Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
+Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& filesystem, Options options) {
   if (auto status = validate_options(options); !status.ok()) {
     return std::unexpected(status);
   }
@@ -144,20 +147,24 @@ Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
   const auto& opts = engine->impl_->options;
   const std::string dir = opts.dir.empty() ? "." : opts.dir;
   const int64_t recovery_started = engine->impl_->clock.steady_us();
-  auto manifest = Manifest::load(fs, dir);
+  auto manifest = Manifest::load(filesystem, dir);
   Result<std::unique_ptr<CommitPipeline>> pipeline = nullptr;
   if (manifest) {
     RecoveryOptions recovery;
-    recovery.settings = ManifestSettings{opts.K, opts.retry_horizon_R, opts.segment_max_bytes,
-                                         opts.limits.max_record_bytes, opts.blob_inline_threshold};
+    recovery.settings = ManifestSettings{.keep_versions = opts.K,
+                                         .retry_horizon = opts.retry_horizon_R,
+                                         .segment_max_bytes = opts.segment_max_bytes,
+                                         .max_record_bytes = opts.limits.max_record_bytes,
+                                         .blob_inline_threshold = opts.blob_inline_threshold};
     recovery.limits = opts.limits;
-    auto recovered = recover_store(fs, dir, recovery);
+    auto recovered = recover_store(filesystem, dir, recovery);
     if (!recovered) {
       return std::unexpected(recovered.error());
     }
-    pipeline = CommitPipeline::resume(fs, opts, engine->impl_->clock, std::move(*recovered));
+    pipeline =
+        CommitPipeline::resume(filesystem, opts, engine->impl_->clock, std::move(*recovered));
   } else if (manifest.error().code == Code::kNotFound) {
-    pipeline = CommitPipeline::create(fs, opts, engine->impl_->clock);
+    pipeline = CommitPipeline::create(filesystem, opts, engine->impl_->clock);
   } else {
     return std::unexpected(manifest.error());
   }
@@ -165,7 +172,7 @@ Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
     return std::unexpected(pipeline.error());
   }
   engine->impl_->pipeline = std::move(*pipeline);
-  if (opts.metrics && manifest) {
+  if ((opts.metrics != nullptr) && manifest) {
     opts.metrics->histogram("vesta_recovery_seconds")
         .observe(static_cast<uint64_t>(
             std::max<int64_t>(engine->impl_->clock.steady_us() - recovery_started, 0)));
@@ -181,16 +188,14 @@ Result<std::unique_ptr<Engine>> Engine::open(fs::Fs& fs, Options options) {
 
 void Engine::submit(session::Mutation mutation, Completion done) {
   const auto bytes = mutation_bytes(mutation);
-  Pending item{std::move(mutation), std::move(done), bytes};
+  Pending item{.mutation = std::move(mutation), .done = std::move(done), .bytes = bytes};
   const Code code = impl_->enqueue(item);
   if (code != Code::kOk) {
     item.done(make_error(code));
   }
 }
 
-bool Engine::step_batch() {
-  return impl_->options.manual_writer && impl_->run_batch(false);
-}
+bool Engine::step_batch() { return impl_->options.manual_writer && impl_->run_batch(false); }
 
 bool Engine::write_path_open() const {
   std::lock_guard lock(impl_->mutex);
@@ -201,9 +206,9 @@ Status Engine::snapshot_now() { return impl_->pipeline->snapshot(); }
 
 std::shared_ptr<const Root> Engine::root() const { return impl_->pipeline->root(); }
 
-Result<std::string> Engine::read_blob_for_cache(const std::string& tenant,
-                                                const std::array<std::byte, 32>& digest,
-                                                uint64_t length) {
+Result<std::string> Engine::read_blob_for_cache(
+    const std::string& tenant, const std::array<std::byte, session::kDigestBytes>& digest,
+    uint64_t length) {
   return impl_->pipeline->read_blob(tenant, digest, length);
 }
 
