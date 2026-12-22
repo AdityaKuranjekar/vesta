@@ -576,10 +576,10 @@ Result<std::unique_ptr<File>> CrashFs::open(const std::string& path, OpenMode mo
                                            mode != OpenMode::kRead);
 }
 
-Status CrashFs::rename(const std::string& from, const std::string& to) {
+Status CrashFs::rename(const std::string& from, const std::string& target) {
   std::lock_guard<std::mutex> lock(impl_->mu_);
   const std::string n_from = normalize_path(from);
-  const std::string n_to = normalize_path(to);
+  const std::string n_to = normalize_path(target);
   (void)impl_->begin_op_locked();
   impl_->trace_.push_back("rename " + n_from + " " + n_to);
   const auto [from_dir_path, from_name] = split_parent(n_from);

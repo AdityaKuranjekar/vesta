@@ -40,45 +40,45 @@ Status write_all(File& file, uint64_t off, std::span<const std::byte> data) {
   return make_status(Code::kOk);
 }
 
-Status atomic_publish(Fs& fs, const std::string& dir, const std::string& name,
+Status atomic_publish(Fs& filesystem, const std::string& dir, const std::string& name,
                       std::span<const std::byte> data) {
   const std::string final_path = join_path(dir, name);
   const std::string tmp_path = final_path + ".tmp";
 
-  auto has_tmp = fs.exists(tmp_path);
+  auto has_tmp = filesystem.exists(tmp_path);
   if (!has_tmp) {
     return has_tmp.error();
   }
   if (*has_tmp) {
-    Status rm = fs.unlink(tmp_path);
-    if (!rm.ok()) {
-      return rm;
+    Status removed = filesystem.unlink(tmp_path);
+    if (!removed.ok()) {
+      return removed;
     }
   }
 
-  auto file = fs.open(tmp_path, OpenMode::kCreateExcl);
+  auto file = filesystem.open(tmp_path, OpenMode::kCreateExcl);
   if (!file) {
     return file.error();
   }
 
-  Status ws = write_all(**file, 0, data);
-  if (!ws.ok()) {
-    return ws;
+  Status wrote = write_all(**file, 0, data);
+  if (!wrote.ok()) {
+    return wrote;
   }
 
-  Status ss = (*file)->sync_all();
-  if (!ss.ok()) {
-    return ss;
+  Status synced = (*file)->sync_all();
+  if (!synced.ok()) {
+    return synced;
   }
 
   file->reset();
 
-  Status rs = fs.rename(tmp_path, final_path);
-  if (!rs.ok()) {
-    return rs;
+  Status renamed = filesystem.rename(tmp_path, final_path);
+  if (!renamed.ok()) {
+    return renamed;
   }
 
-  return fs.sync_dir(dir);
+  return filesystem.sync_dir(dir);
 }
 
 }
