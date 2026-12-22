@@ -41,7 +41,7 @@ void walk_value(const vesta::net::JsonValue& val) {
   }
 }
 
-}  // namespace
+}
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   std::string text(size, '\0');

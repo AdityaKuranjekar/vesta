@@ -291,5 +291,5 @@ TEST(INV_7, StrictJson) {
   EXPECT_EQ(unquoted->as_string(), special);
 }
 
-}  // namespace
-}  // namespace vesta::net
+}
+}
