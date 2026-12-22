@@ -224,7 +224,7 @@ Result<session::CheckpointAction> parse_checkpoint(const JsonValue& obj) {
 
 std::string encode_u64_string(uint64_t v) { return '"' + std::to_string(v) + '"'; }
 
-}  // namespace
+}
 
 Result<Op> parse_op(const JsonValue& request) {
   if (request.kind() != JsonValue::Kind::kObject) {
@@ -429,4 +429,4 @@ std::string encode_health(bool ready) {
                : R"({"status":"OK","result":{"ready":false}})";
 }
 
-}  // namespace vesta::net
+}
