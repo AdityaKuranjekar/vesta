@@ -38,5 +38,4 @@ struct RecoveredStore {
 
 [[nodiscard]] Result<RecoveredStore> recover_store(fs::Fs& filesystem, const std::string& dir,
                                                    const RecoveryOptions& options);
-
 }
