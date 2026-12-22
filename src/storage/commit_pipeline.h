@@ -26,11 +26,15 @@ struct Submission {
 
 class CommitPipeline {
  public:
-  [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> create(fs::Fs& fs,
+  CommitPipeline(const CommitPipeline&) = delete;
+  CommitPipeline& operator=(const CommitPipeline&) = delete;
+  CommitPipeline(CommitPipeline&&) = delete;
+  CommitPipeline& operator=(CommitPipeline&&) = delete;
+  [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> create(fs::Fs& filesystem,
                                                                       const Options& options,
                                                                       Clock& clock);
 
-  [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> resume(fs::Fs& fs,
+  [[nodiscard]] static Result<std::unique_ptr<CommitPipeline>> resume(fs::Fs& filesystem,
                                                                       const Options& options,
                                                                       Clock& clock,
                                                                       RecoveredStore recovered);
@@ -41,9 +45,9 @@ class CommitPipeline {
   [[nodiscard]] Status snapshot();
   [[nodiscard]] bool write_path_open() const { return open_.load(); }
   [[nodiscard]] std::shared_ptr<const Root> root() const;
-  [[nodiscard]] Result<std::string> read_blob(const std::string& tenant,
-                                              const std::array<std::byte, 32>& digest,
-                                              uint64_t length);
+  [[nodiscard]] Result<std::string> read_blob(
+      const std::string& tenant, const std::array<std::byte, session::kDigestBytes>& digest,
+      uint64_t length);
 
  private:
   struct BlobState;
@@ -54,19 +58,19 @@ class CommitPipeline {
     Result<session::MutationResult> value;
   };
   struct StagedOp {
-    Fingerprint fp;
+    Fingerprint fp{};
     session::MutationResult result;
   };
   struct RetryInsert {
     std::string tenant;
     OpId op_id;
-    Fingerprint fp;
+    Fingerprint fp{};
     session::MutationResult result;
     uint64_t seq;
   };
 
-  CommitPipeline(fs::Fs& fs, const Options& options, Clock& clock, std::string wal_dir, wal::SegmentWriter writer,
-                 std::shared_ptr<RetryTable> retries);
+  CommitPipeline(fs::Fs& filesystem, const Options& options, Clock& clock, std::string wal_dir,
+                 wal::SegmentWriter writer, std::shared_ptr<RetryTable> retries);
 
   [[nodiscard]] bool stage(Submission& item);
   [[nodiscard]] bool flush();

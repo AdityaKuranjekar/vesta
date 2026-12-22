@@ -47,4 +47,4 @@ class Oracle {
   std::set<OpId> inflight_;
 };
 
-}  // namespace vesta::test
+}
