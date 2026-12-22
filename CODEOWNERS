@@ -1,0 +1,14 @@
+# Default owner for everything not matched below.
+*                         @AdityaKuranjekar
+
+# Core persistence and recovery need the owner's review (see README, "How This Was Built").
+/src/fs/                  @AdityaKuranjekar
+/src/wal/                 @AdityaKuranjekar
+/src/storage/             @AdityaKuranjekar
+/include/vesta/           @AdityaKuranjekar
+/docs/spec.md             @AdityaKuranjekar
+/docs/adr/                @AdityaKuranjekar
+
+# CI and release automation.
+/.github/                 @AdityaKuranjekar
+/.githooks/               @AdityaKuranjekar

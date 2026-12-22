@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose a capability or an API change
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vesta is a crash-safe state engine with a deliberately small scope. Proposals that change durability guarantees, the on-disk format, or the public interfaces in `include/vesta/**` need an ADR (see `docs/adr/`) and should start here so the design can be discussed first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that Vesta does not support today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The behaviour you would like, and the interface it would expose.
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Does this change durability or the on-disk format?
+      options:
+        - No
+        - Yes, it changes the WAL or snapshot format
+        - Yes, it changes a crash-consistency guarantee
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you use today, or other designs you rejected.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and found no duplicate.
+          required: true
