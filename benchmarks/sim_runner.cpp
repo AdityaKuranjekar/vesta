@@ -41,6 +41,7 @@ constexpr const char* kHeader =
 
 struct Args {
   std::string trace;
+  std::string tenant;
   std::string policy = "lru";
   double budget = 25.0;
   double cold = 50.0;
@@ -251,6 +252,8 @@ bool parse_args(int argc, char** argv, Args& args) {
       args.header = true;
     } else if (a == "--trace" && (v = next())) {
       args.trace = v;
+    } else if (a == "--tenant" && (v = next())) {
+      args.tenant = v;
     } else if (a == "--policy" && (v = next())) {
       args.policy = v;
     } else if (a == "--budget" && (v = next()) && parse_number(v, args.budget)) {
@@ -266,7 +269,7 @@ bool parse_args(int argc, char** argv, Args& args) {
       make_policy(args.policy, 1) == nullptr) {
     std::fprintf(stderr,
                  "usage: sim_runner --trace f.jsonl --policy lru|gdsf|arc|retention|prefetch "
-                 "--budget pct --cold ms --seed n [--header]\n");
+                 "--budget pct --cold ms --seed n [--tenant name] [--header]\n");
     return false;
   }
   return true;
@@ -480,6 +483,7 @@ int main(int argc, char** argv) try {
       const auto stall_us = clock.steady_us() - t0;
       if (!got) throw std::runtime_error(got.error().msg);
       state.demanded = true;
+      if (!args.tenant.empty() && e.tenant != args.tenant) continue;
       ++gets;
       get_bytes += (*got)->size();
       if (cache.stats(e.tenant).hits > before) {
@@ -496,6 +500,7 @@ int main(int argc, char** argv) try {
 
   uint64_t wasted = 0;
   for (const auto& [tenant, limit] : config.per_tenant_quota) {
+    if (!args.tenant.empty() && tenant != args.tenant) continue;
     wasted += cache.stats(tenant).wasted_prefetch;
   }
   engine.shutdown();
