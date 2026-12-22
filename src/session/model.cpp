@@ -15,4 +15,4 @@ Result<WalEntry> decode_wal_payload(std::string_view) { unimplemented("decode_wa
 std::string_view lifecycle_name(Lifecycle) { unimplemented("lifecycle_name"); }
 Result<Lifecycle> parse_lifecycle(std::string_view) { unimplemented("parse_lifecycle"); }
 
-}  // namespace vesta::session
+}

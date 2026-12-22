@@ -27,8 +27,16 @@ ALLOWED_WHY_RE = re.compile(r"^//\s+WHY\(ADR-\d+\):\s+\S.*$")
 
 TODO_RE = re.compile(r"\b(TODO|FIXME|XXX)\b")
 VL002_SYSCALL_RE = re.compile(
-    r"(?<![.\w>])(?:(?:::|std::)?\b(?:fsync|fdatasync|rename|unlink|pwrite|pwrite64)\s*\(|\bO_CREAT\b)"
+    r"(?<![.\w>:])(?:(?:::|std::)?\b(?:fsync|fdatasync|rename|unlink|pwrite|pwrite64)\s*\(|\bO_CREAT\b)"
 )
+VL002_DECL_PREFIX_RE = re.compile(r"\b(?!return\b)\w+[&*]?\s+$")
+
+
+def has_raw_syscall(line: str) -> bool:
+    for m in VL002_SYSCALL_RE.finditer(line):
+        if m.group(0).startswith("O_CREAT") or not VL002_DECL_PREFIX_RE.search(line[: m.start()]):
+            return True
+    return False
 VL006_RE = re.compile(
     r"\b(?:std::rand\s*\(|time\s*\(\s*(?:nullptr|0|NULL)\s*\)|std::chrono::system_clock::now\s*\()"
 )
@@ -252,7 +260,7 @@ def lint_file(
     check_tests = norm.startswith("tests/") or "/tests/" in norm or Path(norm).name.startswith("VL016_")
 
     for idx, line in enumerate(code_only.splitlines(), start=1):
-        if not is_posix_fs and VL002_SYSCALL_RE.search(line):
+        if not is_posix_fs and has_raw_syscall(line):
             add(idx, "VL002")
         if not is_clock and VL006_RE.search(line):
             add(idx, "VL006")
