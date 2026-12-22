@@ -18,5 +18,4 @@ inline constexpr uint16_t kManagementPort = 9100;
 [[nodiscard]] asio::awaitable<void> serve_management(
     std::reference_wrapper<asio::ip::tcp::acceptor> listener,
     std::reference_wrapper<const metrics::Registry> registry, std::function<bool()> ready);
-
 }

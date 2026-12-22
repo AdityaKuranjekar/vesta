@@ -68,7 +68,6 @@ asio::awaitable<void> serve_request(tcp::socket connection,
   co_await asio::async_write(*socket, asio::buffer(response),
                              asio::redirect_error(asio::use_awaitable, error));
 }
-
 }
 
 tcp::acceptor make_management_listener(asio::io_context& context, const tcp::endpoint& endpoint) {
@@ -89,5 +88,4 @@ asio::awaitable<void> serve_management(std::reference_wrapper<tcp::acceptor> lis
     asio::co_spawn(executor, serve_request(std::move(socket), registry, ready), asio::detached);
   }
 }
-
 }
