@@ -39,7 +39,7 @@ void write_be64(std::vector<std::byte>& out, uint64_t v) {
   }
 }
 
-}
+}  // namespace
 
 std::pair<FrameStatus, Frame> parse_frame(std::span<const std::byte> buf, size_t max_body,
                                           size_t* consumed) {
@@ -97,4 +97,4 @@ std::vector<std::byte> encode_frame(const Frame& frame) {
   return out;
 }
 
-}
+}  // namespace vesta::net

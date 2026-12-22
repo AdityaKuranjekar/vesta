@@ -6,51 +6,58 @@
 namespace vesta::net {
 
 Status validate_config(const Config& config, const storage::Options& options) {
-  const auto& w = config.wire;
-  const auto& j = config.json;
-  const auto& l = config.limits;
-  const auto& s = options.limits;
-  if (config.listen_address.empty() || !config.io_threads || !w.max_frame_bytes ||
-      !w.max_response_bytes || !w.max_connections || !w.queue_max_items || !w.queue_max_bytes ||
-      !w.queue_timeout_ms || !w.request_timeout_ms || !w.partial_frame_timeout_ms ||
-      !w.outbound_bytes_cap || !w.hint_ttl_ms || !j.max_depth || !j.max_string_bytes ||
-      !j.max_total_bytes || !l.max_id_bytes || !l.max_key_bytes || !l.max_patches ||
-      !l.max_checkpoints || !l.max_item_bytes || !l.max_session_bytes || !l.max_get_bytes ||
-      !l.blob_chunk_bytes || !l.max_record_bytes || !l.blob_inline_threshold || !options.K ||
-      !config.retry_horizon_R || !options.batch_max_records || !options.batch_max_us ||
-      !options.blob_grace_ms) {
+  const auto& wire = config.wire;
+  const auto& json = config.json;
+  const auto& limits = config.limits;
+  const auto& store = options.limits;
+  if (config.listen_address.empty() || (config.io_threads == 0U) || (wire.max_frame_bytes == 0U) ||
+      (wire.max_response_bytes == 0U) || (wire.max_connections == 0U) ||
+      (wire.queue_max_items == 0U) || (wire.queue_max_bytes == 0U) ||
+      (wire.queue_timeout_ms == 0U) || (wire.request_timeout_ms == 0U) ||
+      (wire.partial_frame_timeout_ms == 0U) || (wire.outbound_bytes_cap == 0U) ||
+      (wire.hint_ttl_ms == 0U) || (json.max_depth == 0U) || (json.max_string_bytes == 0U) ||
+      (json.max_total_bytes == 0U) || (limits.max_id_bytes == 0U) || (limits.max_key_bytes == 0U) ||
+      (limits.max_patches == 0U) || (limits.max_checkpoints == 0U) ||
+      (limits.max_item_bytes == 0U) || (limits.max_session_bytes == 0U) ||
+      (limits.max_get_bytes == 0U) || (limits.blob_chunk_bytes == 0U) ||
+      (limits.max_record_bytes == 0U) || (limits.blob_inline_threshold == 0U) ||
+      (options.K == 0U) || (config.retry_horizon_R == 0U) || (options.batch_max_records == 0U) ||
+      (options.batch_max_us == 0U) || (options.blob_grace_ms == 0U)) {
     return make_status(Code::kInvalidArgument, "limits must be positive");
   }
 
   const auto encoded_slice =
-      4ULL * ((l.blob_chunk_bytes + 2ULL) / 3ULL) + encode_blob_slice("").size();
-  if (l.blob_inline_threshold > l.max_item_bytes || l.max_item_bytes > l.max_session_bytes ||
-      l.blob_chunk_bytes > l.max_item_bytes || l.max_get_bytes > w.max_response_bytes ||
-      encoded_slice > w.max_response_bytes ||
-      uint64_t{w.max_response_bytes} + kFrameHeaderLen > w.outbound_bytes_cap ||
-      uint64_t{w.max_frame_bytes} + kFrameHeaderLen > w.queue_max_bytes ||
-      w.max_frame_bytes > j.max_total_bytes || j.max_string_bytes > j.max_total_bytes ||
-      w.queue_timeout_ms > w.request_timeout_ms ||
-      uint64_t{l.max_record_bytes} + wal::kSegHeaderLen > options.segment_max_bytes ||
-      encode_auth(config).size() > w.max_response_bytes) {
+      (4ULL * ((limits.blob_chunk_bytes + 2ULL) / 3ULL)) + encode_blob_slice("").size();
+  if (limits.blob_inline_threshold > limits.max_item_bytes ||
+      limits.max_item_bytes > limits.max_session_bytes ||
+      limits.blob_chunk_bytes > limits.max_item_bytes ||
+      limits.max_get_bytes > wire.max_response_bytes || encoded_slice > wire.max_response_bytes ||
+      uint64_t{wire.max_response_bytes} + kFrameHeaderLen > wire.outbound_bytes_cap ||
+      uint64_t{wire.max_frame_bytes} + kFrameHeaderLen > wire.queue_max_bytes ||
+      wire.max_frame_bytes > json.max_total_bytes || json.max_string_bytes > json.max_total_bytes ||
+      wire.queue_timeout_ms > wire.request_timeout_ms ||
+      uint64_t{limits.max_record_bytes} + wal::kSegHeaderLen > options.segment_max_bytes ||
+      encode_auth(config).size() > wire.max_response_bytes) {
     return make_status(Code::kInvalidArgument, "inconsistent gateway limits");
   }
 
   if (options.retry_horizon_R != config.retry_horizon_R ||
-      options.queue_max_items != w.queue_max_items ||
-      options.queue_max_bytes != w.queue_max_bytes ||
-      options.blob_inline_threshold != l.blob_inline_threshold ||
-      s.max_id_bytes != l.max_id_bytes || s.max_key_bytes != l.max_key_bytes ||
-      s.max_patches != l.max_patches || s.max_checkpoints != l.max_checkpoints ||
-      s.max_item_bytes != l.max_item_bytes || s.max_session_bytes != l.max_session_bytes ||
-      s.max_get_bytes != l.max_get_bytes || s.blob_chunk_bytes != l.blob_chunk_bytes ||
-      s.max_record_bytes != l.max_record_bytes ||
-      s.blob_inline_threshold != l.blob_inline_threshold) {
+      options.queue_max_items != wire.queue_max_items ||
+      options.queue_max_bytes != wire.queue_max_bytes ||
+      options.blob_inline_threshold != limits.blob_inline_threshold ||
+      store.max_id_bytes != limits.max_id_bytes || store.max_key_bytes != limits.max_key_bytes ||
+      store.max_patches != limits.max_patches || store.max_checkpoints != limits.max_checkpoints ||
+      store.max_item_bytes != limits.max_item_bytes ||
+      store.max_session_bytes != limits.max_session_bytes ||
+      store.max_get_bytes != limits.max_get_bytes ||
+      store.blob_chunk_bytes != limits.blob_chunk_bytes ||
+      store.max_record_bytes != limits.max_record_bytes ||
+      store.blob_inline_threshold != limits.blob_inline_threshold) {
     return make_status(Code::kInvalidArgument, "gateway and storage limits differ");
   }
   for (const auto& [tenant, token] : config.tenant_tokens) {
-    if (tenant.empty() || tenant.size() > l.max_id_bytes || token.empty() ||
-        token.size() > j.max_string_bytes) {
+    if (tenant.empty() || tenant.size() > limits.max_id_bytes || token.empty() ||
+        token.size() > json.max_string_bytes) {
       return make_status(Code::kInvalidArgument, "invalid tenant credentials");
     }
   }
@@ -58,9 +65,11 @@ Status validate_config(const Config& config, const storage::Options& options) {
 }
 
 struct Server::Impl {
-  Impl(storage::Engine& engine, cache::Cache& cache, const Config& config, Clock& clock)
-      : gateway(config, engine_dispatch(engine, &cache, config), clock) {}
+  Impl(storage::Engine& engine, cache::Cache& cache, Config config, Clock& clock)
+      : settings(std::move(config)),
+        gateway(settings, engine_dispatch(engine, &cache, settings), clock) {}
 
+  Config settings;
   Gateway gateway;
 };
 

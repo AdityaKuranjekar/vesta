@@ -11,7 +11,8 @@ namespace {
 using asio::ip::tcp;
 using namespace std::chrono_literals;
 
-asio::awaitable<void> serve_request(tcp::socket connection, const metrics::Registry& registry,
+asio::awaitable<void> serve_request(tcp::socket connection,
+                                    std::reference_wrapper<const metrics::Registry> registry,
                                     std::function<bool()> ready) {
   auto socket = std::make_shared<tcp::socket>(std::move(connection));
   asio::steady_timer deadline(socket->get_executor(), 5s);
@@ -46,7 +47,7 @@ asio::awaitable<void> serve_request(tcp::socket connection, const metrics::Regis
     } else if (path == "/metrics") {
       status = "200 OK";
       content_type = "text/plain; version=0.0.4; charset=utf-8";
-      body = registry.render_prometheus();
+      body = registry.get().render_prometheus();
     } else if (path == "/health") {
       const bool healthy = ready();
       status = healthy ? "200 OK" : "503 Service Unavailable";
@@ -70,17 +71,18 @@ asio::awaitable<void> serve_request(tcp::socket connection, const metrics::Regis
 
 }
 
-tcp::acceptor make_management_listener(asio::io_context& io, const tcp::endpoint& endpoint) {
-  return tcp::acceptor(io, endpoint);
+tcp::acceptor make_management_listener(asio::io_context& context, const tcp::endpoint& endpoint) {
+  return {context, endpoint};
 }
 
-asio::awaitable<void> serve_management(tcp::acceptor& listener, const metrics::Registry& registry,
+asio::awaitable<void> serve_management(std::reference_wrapper<tcp::acceptor> listener,
+                                       std::reference_wrapper<const metrics::Registry> registry,
                                        std::function<bool()> ready) {
   for (;;) {
-    const auto executor = asio::make_strand(listener.get_executor());
+    const auto executor = asio::make_strand(listener.get().get_executor());
     asio::error_code error;
-    auto socket =
-        co_await listener.async_accept(executor, asio::redirect_error(asio::use_awaitable, error));
+    auto socket = co_await listener.get().async_accept(
+        executor, asio::redirect_error(asio::use_awaitable, error));
     if (error) {
       co_return;
     }

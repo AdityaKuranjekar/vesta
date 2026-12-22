@@ -315,7 +315,7 @@ class Parser {
   size_t pos_ = 0;
 };
 
-}
+}  // namespace
 
 const JsonValue* JsonValue::get(std::string_view name) const {
   if (kind_ != Kind::kObject) return nullptr;
@@ -422,4 +422,4 @@ std::string json_quote(std::string_view text) {
   return out;
 }
 
-}
+}  // namespace vesta::net
