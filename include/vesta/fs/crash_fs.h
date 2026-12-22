@@ -1,6 +1,7 @@
 // crash_fs: in-memory Fs that models volatile versus durable bytes and directory entries
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>

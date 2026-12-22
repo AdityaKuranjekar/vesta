@@ -32,5 +32,7 @@ struct Manifest {
 
 [[nodiscard]] Status format_store(fs::Fs& fs, const std::string& dir,
                                   std::array<std::byte, 16> uuid);
+[[nodiscard]] Status format_store(fs::Fs& fs, const std::string& dir,
+                                  std::array<std::byte, 16> uuid, const ManifestSettings& settings);
 
 }  // namespace vesta::storage
