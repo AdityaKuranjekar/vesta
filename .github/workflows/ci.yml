@@ -192,6 +192,9 @@ jobs:
           CXX: clang++-19
         run: cmake --preset asan
 
+      - name: Test the clang-tidy gate
+        run: bash scripts/verify/tidy_diff_test.sh
+
       - name: Run clang-tidy-19 diff check
         run: |
           clang-tidy-19 --version
