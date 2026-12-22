@@ -1,9 +1,14 @@
 # Changelog
 
-All notable changes to Vesta are recorded here. Entries are drawn from the
-commit history on `main`; PR numbers are shown where the merge commit has one.
+All notable changes to Vesta are recorded here.
 
-## [1.0.0] - Unreleased
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-21
+
 
 ### Added
 
@@ -59,4 +64,7 @@ commit history on `main`; PR numbers are shown where the merge commit has one.
 - The `SlowConsumer` integration test now idles without draining, removing a
   race in the test itself (T106, #30).
 
+[1.0.0]: https://github.com/AdityaKuranjekar/vesta/releases/tag/v1.0.0
+
+[Unreleased]: https://github.com/AdityaKuranjekar/vesta/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/AdityaKuranjekar/vesta/releases/tag/v1.0.0

@@ -493,7 +493,7 @@ def recovery(path):
 
 def proof(path):
     s = Svg(1600, 900, "proof: invariant verification matrix, filled only where a test, target or recorded run exists")
-    s.text(32, 62, "source: tests/EXPECTED_TESTS.txt, tests/crash, tests/fuzz, CMakePresets.json, docs/crash-report.md, docs/spec.md section 7", 11, DIM)
+    s.text(32, 62, "source: tests/EXPECTED_TESTS.txt, tests/crash, tests/fuzz, CMakePresets.json, docs/testing/crash-report.md, docs/spec.md section 7", 11, DIM)
     cols = ["GoogleTest", "CrashFs", "libFuzzer", "ASan/UBSan", "TSan", "LazyFS", "neg. control"]
     names = [
         "Acknowledged durability", "Publication and CAS", "Dependencies precede WAL",
@@ -540,7 +540,7 @@ def proof(path):
                 s.text(cx + 12, y + 25, "-", 11, DIM)
     ye = y0 + 20 + 16 * rh + 24
     s.text(32, ye, "tests counted from tests/EXPECTED_TESTS.txt INV_n.* entries. ASan/UBSan and TSan run the same ctest suite (CMake presets asan, tsan).", 11, MUTED)
-    s.text(32, ye + 18, "CrashFs: tests/crash cut sweeps; INV_1.CrashAtEveryBoundary loops seeds 1..200. LazyFS: docs/crash-report.md, mode live, 20 of 20 seeds, 0 lost acks.", 11, MUTED)
+    s.text(32, ye + 18, "CrashFs: tests/crash cut sweeps; INV_1.CrashAtEveryBoundary loops seeds 1..200. LazyFS: docs/testing/crash-report.md, mode live, 20 of 20 seeds, 0 lost acks.", 11, MUTED)
     s.text(32, ye + 36, "neg. control: VESTA_TEST_OMIT_SYNC drops the batch fdatasync; INV_1.NegativeControlLostAck must fail the sweep. INV-13..15 are v1.1; INV-16 has no test file in tree yet.", 11, MUTED)
     s.save(path)
 

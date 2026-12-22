@@ -80,10 +80,10 @@ class PosixWithWalSyncCount final : public fs::Fs {
     }
     return std::make_unique<WalFile>(std::move(*file), wal_syncs);
   }
-  Status (rename)(const std::string& from, const std::string& to) override {
+  Status(rename)(const std::string& from, const std::string& to) override {
     return posix_->rename(from, to);
   }
-  Status (unlink)(const std::string& path) override { return posix_->unlink(path); }
+  Status(unlink)(const std::string& path) override { return posix_->unlink(path); }
   Status sync_dir(const std::string& dir) override { return posix_->sync_dir(dir); }
   Status mkdir(const std::string& path) override { return posix_->mkdir(path); }
   Result<std::vector<std::string>> list(const std::string& dir) override {
@@ -108,8 +108,8 @@ void submit_batch(storage::Engine& engine, uint32_t records, uint64_t version, u
   batch = {};
   for (uint32_t i = 0; i < records; ++i) {
     session::Mutation mutation;
-    mutation.kind = version == 0 ? session::Mutation::Kind::kCreate
-                                 : session::Mutation::Kind::kCommit;
+    mutation.kind =
+        version == 0 ? session::Mutation::Kind::kCreate : session::Mutation::Kind::kCommit;
     mutation.tenant = "benchmark";
     mutation.session = "session-" + std::to_string(i);
     mutation.expected_version = version;
@@ -176,7 +176,8 @@ void BM_Commit(benchmark::State& state) try {
   const auto initial_syncs = fs.wal_syncs;
   const char* histogram_out = std::getenv("VESTA_COMMIT_HISTOGRAM_OUT");
   const bool export_histogram = histogram_out != nullptr && histogram_out[0] != '\0';
-  const std::string before_prometheus = export_histogram ? metrics.render_prometheus() : std::string{};
+  const std::string before_prometheus =
+      export_histogram ? metrics.render_prometheus() : std::string{};
 
   for (auto iteration : state) {
     (void)iteration;
@@ -188,8 +189,8 @@ void BM_Commit(benchmark::State& state) try {
   const auto latency_count = latency.count() - initial_latency_count;
   const auto latency_sum_us = latency.sum() - initial_latency_sum;
   const auto syncs = fs.wal_syncs - initial_syncs;
-  if (committed != static_cast<uint64_t>(state.iterations()) * records ||
-      batch_count == 0 || syncs < batch_count || latency_count != batch_count) {
+  if (committed != static_cast<uint64_t>(state.iterations()) * records || batch_count == 0 ||
+      syncs < batch_count || latency_count != batch_count) {
     state.SkipWithError("acknowledged records, published batches or WAL syncs did not match");
     return;
   }
@@ -200,15 +201,11 @@ void BM_Commit(benchmark::State& state) try {
       return;
     }
     out << "# VESTA_BENCH_HISTOGRAM queued_records=" << records
-        << " iterations=" << state.iterations()
-        << " committed_records=" << committed
-        << " batches=" << batch_count
-        << " wal_syncs=" << syncs
-        << " latency_count=" << latency_count
-        << " latency_sum_us=" << latency_sum_us
+        << " iterations=" << state.iterations() << " committed_records=" << committed
+        << " batches=" << batch_count << " wal_syncs=" << syncs
+        << " latency_count=" << latency_count << " latency_sum_us=" << latency_sum_us
         << " phase=before\n"
-        << before_prometheus
-        << "# VESTA_BENCH_HISTOGRAM queued_records=" << records
+        << before_prometheus << "# VESTA_BENCH_HISTOGRAM queued_records=" << records
         << " phase=after\n"
         << metrics.render_prometheus();
   }

@@ -1,0 +1,21 @@
+[2026-12-21 22:24:34.490] [global] [info] [lazyfs.config]: loading config...
+[2026-12-21 22:24:34.490] [global] [info] [lazyfs.args]: config path is '/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-14/lazyfs.toml'
+[2026-12-21 22:24:34.490] [global] [info] [lazyfs]: trying to create fifo '/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-14/lazyfs.fifo'
+[2026-12-21 22:24:34.490] [global] [info] [lazyfs.fifo]: fifo /home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-14/lazyfs.fifo created
+[2026-12-21 22:24:34.490] [global] [info] [lazyfs]: trying to create fifo '/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-14/lazyfs.fifo.completed'
+[2026-12-21 22:24:34.490] [global] [info] [lazyfs.fifo]: fifo /home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-14/lazyfs.fifo.completed created
+[2026-12-21 22:24:34.490] [global] [warning] [lazyfs.engine] pre-allocating 536870912 bytes...
+[2026-12-21 22:24:35.106] [global] [warning] [engine] Pre-allocation finished
+[2026-12-21 22:24:35.106] [global] [info] [config] using a custom config
+[2026-12-21 22:24:35.106] [global] [info] [config] log all operations = false, logfile = '/home/aditya/vesta-wt/p-LAZYFS/benchmarks/results/b464192/lazyfs/seed-14/lazyfs.log'
+[2026-12-21 22:24:35.106] [global] [info] [config] no. of pages   = 131072
+[2026-12-21 22:24:35.106] [global] [info] [config] page size      = 4096
+[2026-12-21 22:24:35.106] [global] [info] [config] block size     = 4096
+[2026-12-21 22:24:35.106] [global] [info] [config] blocks / page  = 1
+[2026-12-21 22:24:35.106] [global] [info] [config] apply eviction = false
+[2026-12-21 22:24:35.106] [global] [info] [config] total          = 524288 KiB, 512 MiB, 0.5 GiB
+[2026-12-21 22:24:35.106] [global] [info] [lazyfs.fifo]: running LazyFS...
+Ignoring invalid max threads value 4294967295 > max (100000).
+[2026-12-21 22:24:35.230] [global] [info] [lazyfs.faults.worker]: waiting for fault commands...
+[2026-12-21 22:24:36.006] [global] [info] [lazyfs]: stopping LazyFS...
+terminate called without an active exception
