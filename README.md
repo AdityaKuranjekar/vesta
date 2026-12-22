@@ -158,9 +158,9 @@ Every invariant is registered verbatim as a CTest target (see [`docs/testing/inv
 ## Benchmarks
 
 <!-- VESTA_RESULTS:START -->
-*Numbers below come from committed files under `benchmarks/results/2026-12-21/` and [`docs/testing/crash-report.md`](docs/testing/crash-report.md); anything not measured says `not run`.*
+*Numbers below come from committed files under `benchmarks/results/2026-12-21/` (commit path, recovery), `benchmarks/results/2026-12-22/` (cache, noisy neighbour) and [`docs/testing/crash-report.md`](docs/testing/crash-report.md); anything not measured says `not run`.*
 
-*Provenance: commit `67541c2` measured on a **dirty** tree (`machine.txt`: `git_dirty: dirty`), WSL2 Ubuntu 24.04 on `ext4`, Intel i7-14700HX, Release preset. Latency cells are single closed-loop 5 s runs with no repetitions; `bench_commit` has 5 repetitions with 12% to 49% cv on WSL2. Treat every figure as indicative, not a point estimate. Raw files: [`machine.txt`](benchmarks/results/2026-12-21/machine.txt), [`STATUS.md`](benchmarks/results/2026-12-21/STATUS.md).*
+*Provenance for commit path and recovery: commit `67541c2` measured on a **dirty** tree (`machine.txt`: `git_dirty: dirty`), WSL2 Ubuntu 24.04 on `ext4`, Intel i7-14700HX, Release preset. Latency cells are single closed-loop 5 s runs with no repetitions; `bench_commit` has 5 repetitions with 10% to 49% cv on WSL2. Treat every figure as indicative, not a point estimate. Raw files: [`machine.txt`](benchmarks/results/2026-12-21/machine.txt), [`STATUS.md`](benchmarks/results/2026-12-21/STATUS.md).*
 
 ### Crash Durability
 
@@ -199,11 +199,11 @@ All 12 cells are in the CSV. With one client, batch 16 and 64 are slower than ba
 
 ### Commit Path Profile
 
--style CPU profile of  (Release,  999 Hz, DWARF call graphs, 409 samples) rendered with FlameGraph; most on-CPU time is WAL payload encoding ( 60.9%, of which JSON quoting 30.3% and Base64 21.8%). Time blocked in  is off-CPU and does not appear. Commands, provenance and full tables: [](docs/operations/perf-commit-profile.md).
+`perf`-style CPU profile of `bench_commit` (Release,  999 Hz, DWARF call graphs, 409 samples) rendered with FlameGraph; most on-CPU time is WAL payload encoding ( 60.9%, of which JSON quoting 30.3% and Base64 21.8%). Time blocked in `fdatasync` is off-CPU and does not appear. Commands, provenance and full tables: [`perf-commit-profile.md`](docs/operations/perf-commit-profile.md).
 
 [![Commit path flamegraph](assets/readme/flamegraph_commit.png)](assets/readme/flamegraph_commit.svg)
 
-Latency CCDF from the  histogram exported by  (306 batches at 1 record, 263 at 64). Points sit at the histogram's power-of-two bucket bounds; nothing is interpolated.
+Latency CCDF from the `vesta_commit_latency_seconds` histogram exported by `bench_commit` (306 batches at 1 record, 263 at 64). Points sit at the histogram's power-of-two bucket bounds; nothing is interpolated.
 
 ![Commit latency CCDF](assets/readme/latency_ccdf_commit.png)
 
@@ -217,21 +217,45 @@ Latency CCDF from the  histogram exported by  (306 batches at 1 record, 263 at 6
 
 ![Cache hit rate by policy and budget](assets/readme/cache_hit.png)
 
-*Server, WAL, blobs and cache arenas run real `vestad` code; the slow cold tier is **simulated** via `DelayedFs` and agent lifecycles come from seeded synthetic traces (`scripts/bench/tracegen.py`). Only the default `toolwait` scenario was run. The noisy scenario was **not run**.*
+*Server, WAL, blobs and cache arenas run real `vestad` code; the slow cold tier is **simulated** via `DelayedFs` and agent lifecycles come from seeded synthetic `toolwait` traces (`scripts/bench/tracegen.py`). Measured at `196c18e` on a **dirty** tree with other work loading the machine ([`machine.txt`](benchmarks/results/2026-12-22/machine.txt), [`STATUS.md`](benchmarks/results/2026-12-22/STATUS.md)).*
 
-Mean hit rate over 3 seeds, 50 ms cold tier ([`cache-grid/cache_hit.csv`](benchmarks/results/2026-12-21/cache-grid/cache_hit.csv), all 90 hit-rate cells):
+Hit rate, mean of 3 seeds, 50 ms cold tier ([`hit_cells.csv`](benchmarks/results/2026-12-22/cache-grid/hit_cells.csv), 90 of 90 cells):
 
 | Policy | 10% budget | 25% budget | 50% budget |
 |---|---:|---:|---:|
 | `lru` | 0.4% | 2.6% | 11.0% |
-| `arc` | 0.3% | 2.0% | 11.5% |
+| `arc` | 0.3% | 1.9% | 11.5% |
 | `gdsf` | 18.9% | 24.8% | 29.6% |
-| `retention` | 22.8% | 29.0% | 34.2% |
-| `prefetch` | 38.5% | 40.1% | 40.2% |
+| `retention` | 22.7% | 29.0% | 34.2% |
+| `prefetch` | 38.5% | 40.1% | 40.1% |
 
-The throughput, stall and RSS phase of the cache grid is **not reported**: only 44 of 90 cells completed (two runs ended early), so `raw.csv` and `summary.md` were not produced. Stall percentiles, byte hit rate, wasted prefetch and the noisy-tenant check: not run.
+25% budget, 50 ms cold tier, same file:
 
-Reproduce: `bash scripts/bench/run.sh --grid --out <dir>`, `scripts/bench/run_latency_recovery.sh`, `scripts/crash/lazyfs_run.sh`.
+| Policy | Byte hit rate | Stall p50 / p95 / p99 (ms) | Wasted prefetch (MB) |
+|---|---:|---:|---:|
+| `lru` | 2.5% | 50.9 / 85.0 / 98.7 | 0.0 |
+| `arc` | 1.8% | 51.0 / 85.3 / 98.7 | 0.0 |
+| `gdsf` | 3.5% | 0.0 / 85.7 / 98.8 | 0.0 |
+| `retention` | 7.4% | 0.0 / 85.2 / 98.7 | 0.0 |
+| `prefetch` | 39.5% | 0.0 / 0.0 / 0.0 | 25.9 |
+
+At a 10% budget `prefetch` wasted 1.06 GB of prefetched bytes and its p99 stall was 95.2 ms (means of 3 seeds).
+
+#### Throughput and RSS (grid gate: not met)
+
+The full 90-cell throughput/RSS grid has **not completed**: 54 of 90 serial cells ran, covering `lru`, `arc` and `gdsf` only, so `raw.csv` and `summary.md` were not produced and there is no throughput or RSS result for `retention` or `prefetch`. The run was stopped twice from outside the benchmark (low host memory, then a time limit). Means of 6 cells (3 seeds x 2 cold latencies), noisy because of the other load ([`perf_cells.csv`](benchmarks/results/2026-12-22/cache-grid/perf_cells.csv)):
+
+| Policy | 10% budget | 25% budget | 50% budget |
+|---|---:|---:|---:|
+| `lru` | 712 ops/s, 302 MB | 747 ops/s, 542 MB | 657 ops/s, 889 MB |
+| `arc` | 712 ops/s, 267 MB | 813 ops/s, 536 MB | 869 ops/s, 886 MB |
+| `gdsf` | 583 ops/s, 269 MB | 480 ops/s, 528 MB | 618 ops/s, 927 MB |
+
+#### Noisy-neighbour isolation (one run)
+
+With tenant-b marking every session `WAITING_TOOL`, tenant-a's hit rate (28.7%), byte hit rate and resume stall p50/p95/p99 (0 / 86.5 / 98.8 ms) were identical to the run without it ([`retention_1.csv`](benchmarks/results/2026-12-22/noisy-isolation/retention_1.csv): 1000 sessions, 60 s, 25% budget, 50 ms cold). This is the `retention` policy with one seed; the 15-cell noisy scenario and the other 14 isolation runs were not run. Rerun this check with `scripts/demo/noisy.sh --policy retention --sessions 1000 --duration 60 --budget 25 --cold 50 --seed 1`.
+
+Reproduce: `VESTA_BENCH_JOBS=1 bash scripts/bench/run.sh --grid --out <dir>` (reusing `<dir>` skips finished cells), `scripts/bench/run_latency_recovery.sh`, `scripts/crash/lazyfs_run.sh`.
 <!-- VESTA_RESULTS:END -->
 
 ---

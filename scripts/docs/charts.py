@@ -143,18 +143,18 @@ def read_dicts(path):
 
 def render_cache_hit_rate(cache_csv, out_dir):
     rows = read_dicts(cache_csv)
-    wanted = ["lru", "gdsf", "arc"]
+    wanted = POLICY_ORDER
     cells = defaultdict(list)
     budgets = set()
     for r in rows:
-        if r["policy"] not in wanted or r["trace"] != "toolwait":
+        if r["policy"] not in wanted or r["cold_ms"] != "50":
             continue
-        budget = int(r["cache_pct"])
+        budget = int(r["budget_pct"])
         budgets.add(budget)
         cells[(r["policy"], budget)].append(float(r["hit_rate"]) * 100.0)
     budgets = sorted(budgets)
     if not cells:
-        raise RuntimeError(f"{cache_csv}: no LRU/GDSF/ARC toolwait rows")
+        raise RuntimeError(f"{cache_csv}: no 50 ms cold-tier rows")
 
     fig, ax = plt.subplots(figsize=FIG_SIZE)
     for p in wanted:
@@ -168,15 +168,14 @@ def render_cache_hit_rate(cache_csv, out_dir):
     ax.set_xlabel("Cache size (% of working set)", color=INK, fontsize=9)
     ax.set_ylabel("Hit rate (%)", color=INK, fontsize=9)
     ax.set_xticks(budgets)
-    ax.set_ylim(0, 35)
+    ax.set_ylim(0, 55)
     style_axes(ax)
-    ax.legend(frameon=False, fontsize=9, loc="upper left", labelcolor=INK)
+    ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=3, labelcolor=INK)
     ax.set_title("Cache hit rate by eviction policy (toolwait trace)", loc="left", color=INK, fontsize=12)
     fig.text(
         0.01,
         0.02,
-        "line: mean of 6 runs (3 seeds x 2 cold latencies); band: min to max. "
-        "Cold latency did not change hit rate.",
+        "line: mean of 3 seeds; band: min to max. toolwait trace, 50 ms simulated cold tier.",
         fontsize=7,
         color=MUTED,
         ha="left",
@@ -307,7 +306,7 @@ def render_proof_card(summary_json, out_dir):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache-csv", type=Path, help="cache sweep raw.csv (omit to skip cache chart)")
+    parser.add_argument("--cache-csv", type=Path, help="cache-grid hit_cells.csv (omit to skip cache chart)")
     parser.add_argument("--crash-summary", required=True, type=Path, help="lazyfs summary.json")
     parser.add_argument("--commit-json", type=Path, help="bench_commit.json (omit to skip throughput chart)")
     parser.add_argument("--latency-csv", type=Path, help="commit_latency.csv (omit to skip)")
