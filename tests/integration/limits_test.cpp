@@ -191,7 +191,7 @@ TEST(INV_7, SlowConsumer) {
   auto options = default_daemon_options();
   options.config.limits.max_item_bytes = 1ULL << 20;
   options.config.limits.blob_inline_threshold = 1ULL << 20;
-  options.config.wire.request_timeout_ms = 2000;
+  options.config.wire.request_timeout_ms = 5000;
   options.config.wire.queue_timeout_ms = 1500;
   sync_limits(options);
   ASSERT_TRUE(net::validate_config(options.config, options.storage).ok());
@@ -207,8 +207,10 @@ TEST(INV_7, SlowConsumer) {
   Client slow(daemon.port(), 4096);
   ASSERT_EQ(status_of(slow.auth("acme", "test-secret")), "OK");
   slow.send(R"({"op":"GET","session_id":"fat"})");
-  Client::idle(3000);
+  ASSERT_TRUE(slow.wait_readable(20000));
+  Client::idle(static_cast<int>(options.config.wire.request_timeout_ms) + 1000);
   const auto received = slow.drain(1000);
+  EXPECT_GT(received, 0U);
   EXPECT_LT(received, 2U << 20);
   EXPECT_TRUE(slow.closed_by_peer());
 

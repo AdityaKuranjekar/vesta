@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/wiki/*.md from include/vesta/** constants and tests/fixtures/README.md."""
+"""Generate docs/reference/*.md from include/vesta/** constants and tests/fixtures/README.md."""
 
 from __future__ import annotations
 
@@ -213,7 +213,7 @@ def _render_page(
 def generate_wiki(repo_root: Path) -> dict[Path, str]:
     include_dir = repo_root / "include" / "vesta"
     fixtures_path = repo_root / "tests" / "fixtures" / "README.md"
-    wiki_dir = repo_root / "docs" / "wiki"
+    wiki_dir = repo_root / "docs" / "reference"
 
     all_constants: list[ConstantDef] = []
     all_enums: list[EnumDef] = []
@@ -237,12 +237,12 @@ def generate_wiki(repo_root: Path) -> dict[Path, str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Generate or verify docs/wiki/*.md from include/vesta/** and tests/fixtures/README.md."
+        description="Generate or verify docs/reference/*.md from include/vesta/** and tests/fixtures/README.md."
     )
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Fail if committed docs/wiki/*.md differs from generated output.",
+        help="Fail if committed docs/reference/*.md differs from generated output.",
     )
     parser.add_argument(
         "--root",

@@ -106,7 +106,7 @@ def check_links(text: str, repo_root: Path) -> tuple[list[str], int, int]:
 def check_adrs(text: str, repo_root: Path) -> list[str]:
     errors: list[str] = []
     for num in range(1, 17):
-        rel = f"docs/adr/ADR-{num:03d}.md"
+        rel = f"docs/design/adr/ADR-{num:03d}.md"
         if f"({rel})" not in text:
             errors.append(f"missing link to {rel}")
         if not (repo_root / rel).is_file():
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--adr",
         action="store_true",
-        help="Verify links and on-disk presence for docs/adr/ADR-001.md..ADR-016.md",
+        help="Verify links and on-disk presence for docs/design/adr/ADR-001.md..ADR-016.md",
     )
     args = parser.parse_args(argv)
 

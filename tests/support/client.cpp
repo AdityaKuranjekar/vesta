@@ -96,6 +96,11 @@ bool Client::closed_by_peer(int timeout_ms) {
   }
 }
 
+bool Client::wait_readable(int timeout_ms) {
+  pollfd p{fd_, POLLIN, 0};
+  return ::poll(&p, 1, timeout_ms) > 0;
+}
+
 void Client::idle(int ms) { ::poll(nullptr, 0, ms); }
 
 size_t Client::drain(int timeout_ms) {

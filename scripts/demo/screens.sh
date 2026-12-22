@@ -14,16 +14,16 @@ OUT_DIR="$VESTA_ROOT/assets"
 GRAFANA_URL="${VESTA_GRAFANA_DASHBOARD_URL:-http://127.0.0.1:3000/d/vesta-overview?kiosk&from=now-5m}"
 VIEWPORT="1440,900"
 
-ARCH_MMD="$VESTA_ROOT/docs/architecture.mmd"
-WAL_MMD="$VESTA_ROOT/docs/wal_layout.mmd"
+ARCH_MMD="$VESTA_ROOT/docs/architecture/architecture.mmd"
+WAL_MMD="$VESTA_ROOT/docs/architecture/wal_layout.mmd"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/demo/screens.sh [--check] [--diagrams-only] [--grafana-only]
                                [--grafana-url URL] [--out-dir DIR]
 
-Renders docs/architecture.mmd -> assets/architecture.svg and
-docs/wal_layout.mmd -> assets/wal_layout.svg via mmdc, and captures the Grafana
+Renders docs/architecture/architecture.mmd -> assets/architecture.svg and
+docs/architecture/wal_layout.mmd -> assets/wal_layout.svg via mmdc, and captures the Grafana
 vesta-overview dashboard at 1440x900 via Playwright.
 
 Options:

@@ -33,7 +33,7 @@ fail_msg() {
 # commit-msg valid cases
 pass_msg "T-prefix" "T007: add git hooks and selftest"
 pass_msg "ops-prefix" "ops: configure hooksPath"
-pass_msg "docs-prefix" "docs: add AGENTS.md and README"
+pass_msg "docs-prefix" "docs: add CONTRIBUTING.md and README"
 pass_msg "prose mentioning AI models (R42)" "$(printf 'T007: update review notes\n\nReviewed by Claude, Anthropic, Codex, and Gemini in prose.')"
 
 # commit-msg invalid cases
