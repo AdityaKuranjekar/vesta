@@ -13,7 +13,7 @@ jobs:
     name: Nightly Fuzz (30 min each)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install toolchain
         run: |
@@ -57,7 +57,7 @@ jobs:
     name: Release Benchmarks (--quick)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install toolchain
         run: |
