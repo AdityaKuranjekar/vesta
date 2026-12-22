@@ -2,6 +2,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -28,8 +29,7 @@ class Client {
   std::string call(std::string json);
   std::string auth(const std::string& tenant, const std::string& token);
   bool closed_by_peer(int timeout_ms = 3000);
-  bool wait_readable(int timeout_ms);
-  size_t drain(int timeout_ms);
+  std::optional<size_t> drain_to_close(int timeout_ms);
   static void idle(int ms);
   uint64_t last_id() const { return next_id_ - 1; }
 

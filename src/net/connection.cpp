@@ -15,6 +15,7 @@ namespace {
 using asio::ip::tcp;
 using namespace std::chrono;
 
+constexpr int kSendBufferBytes = 256 << 10;
 }
 
 struct Gateway::State : std::enable_shared_from_this<State> {
@@ -201,6 +202,8 @@ struct Gateway::State::Connection : std::enable_shared_from_this<Connection> {
 void Gateway::State::accept() {
   acceptor.async_accept(asio::make_strand(io), [this](asio::error_code ec, tcp::socket socket) {
     if (!ec && connections.load() < config.wire.max_connections) {
+      asio::error_code ignored;
+      socket.set_option(asio::socket_base::send_buffer_size(kSendBufferBytes), ignored);
       auto connection = std::make_shared<Connection>(*this, std::move(socket));
       asio::dispatch(connection->socket.get_executor(), [connection] { connection->read(); });
     }

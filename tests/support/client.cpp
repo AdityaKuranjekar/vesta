@@ -9,6 +9,8 @@
 #include <unistd.h>
 
 #include <array>
+#include <cerrno>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 
@@ -20,7 +22,7 @@ namespace vesta::test {
 Client::Client(uint16_t port, int receive_buffer) {
   fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
   if (receive_buffer > 0) {
-    ::setsockopt(fd_, SOL_SOCKET, SO_RCVBUF, &receive_buffer, sizeof(receive_buffer));
+    EXPECT_EQ(::setsockopt(fd_, SOL_SOCKET, SO_RCVBUF, &receive_buffer, sizeof(receive_buffer)), 0);
   }
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
@@ -96,21 +98,26 @@ bool Client::closed_by_peer(int timeout_ms) {
   }
 }
 
-bool Client::wait_readable(int timeout_ms) {
-  pollfd p{fd_, POLLIN, 0};
-  return ::poll(&p, 1, timeout_ms) > 0;
-}
-
 void Client::idle(int ms) { ::poll(nullptr, 0, ms); }
 
-size_t Client::drain(int timeout_ms) {
+std::optional<size_t> Client::drain_to_close(int timeout_ms) {
+  using namespace std::chrono;
+  const auto deadline = steady_clock::now() + milliseconds(timeout_ms);
   std::array<std::byte, 65536> sink{};
   size_t total = 0;
   for (;;) {
+    const auto remaining = ceil<milliseconds>(deadline - steady_clock::now());
+    if (remaining.count() <= 0) return std::nullopt;
     pollfd p{fd_, POLLIN, 0};
-    if (::poll(&p, 1, timeout_ms) <= 0) return total;
-    const auto n = ::recv(fd_, sink.data(), sink.size(), 0);
-    if (n <= 0) return total;
+    const auto ready = ::poll(&p, 1, static_cast<int>(remaining.count()));
+    if (ready < 0 && errno == EINTR) continue;
+    if (ready <= 0) return std::nullopt;
+    const auto n = ::recv(fd_, sink.data(), sink.size(), MSG_DONTWAIT);
+    if (n == 0 || (n < 0 && errno == ECONNRESET)) return total;
+    if (n < 0) {
+      if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
+      return std::nullopt;
+    }
     total += static_cast<size_t>(n);
   }
 }
