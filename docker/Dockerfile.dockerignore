@@ -1,0 +1,6 @@
+.git
+.planning
+build
+.venv*
+**/__pycache__
+assets

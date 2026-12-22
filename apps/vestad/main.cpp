@@ -49,12 +49,13 @@ int main(int argc, char** argv) {
     vesta::cache::Cache cache(
         std::move(settings.cache), [retention] { return vesta::cache::make_retention(retention); },
         {}, {}, clock);
+    vesta::metrics::Registry registry;
+    settings.storage.metrics = &registry;
     auto opened = vesta::storage::Engine::open(*fs, settings.storage);
     if (!opened) return report("storage startup", opened.error());
     auto& engine = **opened;
     auto dispatch = vesta::net::engine_dispatch(engine, &cache, settings.network);
     vesta::net::Gateway server(std::move(settings.network), std::move(dispatch), clock);
-    vesta::metrics::Registry registry;
     asio::io_context management;
     auto listener = vesta::net::make_management_listener(management, settings.management);
     asio::signal_set signals(management, SIGINT, SIGTERM);

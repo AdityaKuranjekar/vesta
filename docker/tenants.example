@@ -1,5 +1,5 @@
-# Example tenant tokens file (format: <tenant_id>:<token>).
+# Example tenant tokens file (format: <tenant_id> = <token>).
 # Copy to a local secret path and set VESTA_TENANTS_FILE for non-demo use.
-demo:vesta-dev-token-demo
-tenant-a:vesta-dev-token-a
-tenant-b:vesta-dev-token-b
+demo = vesta-dev-token-demo
+tenant-a = vesta-dev-token-a
+tenant-b = vesta-dev-token-b

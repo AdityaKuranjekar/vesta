@@ -48,7 +48,7 @@ groups:
           description: "Mutation queue depth exceeded 512 items or 64 MiB for 30s on {{ $labels.instance }}."
 
       - alert: VestaRecoverySlow
-        expr: vesta_recovery_seconds > 5
+        expr: vesta_recovery_seconds_sum > 5
         for: 0s
         labels:
           severity: warning
