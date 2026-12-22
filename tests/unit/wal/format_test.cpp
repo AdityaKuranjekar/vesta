@@ -340,5 +340,5 @@ TEST(INV_8, SizeFieldFlipIsCorrupt) {
   EXPECT_EQ(decode_record(short_under_size, true, kMaxRecord).outcome, DecodeOutcome::kCorrupt);
 }
 
-}  // namespace
-}  // namespace vesta::wal
+}
+}

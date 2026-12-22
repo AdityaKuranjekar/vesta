@@ -18,7 +18,7 @@ FetchContent_Declare(googletest
 FetchContent_Declare(benchmark
   URL https://github.com/google/benchmark/archive/refs/tags/v1.9.0.tar.gz
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_Declare(crc32c
+FetchContent_Declare(crc32c SYSTEM
   URL https://github.com/google/crc32c/archive/refs/tags/1.1.2.tar.gz
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_Declare(asio

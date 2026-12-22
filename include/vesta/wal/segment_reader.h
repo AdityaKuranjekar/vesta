@@ -29,15 +29,14 @@ struct ReplayResult {
 
 using RecordVisitor = std::function<Status(const RecordHeader&, std::string_view payload)>;
 
-[[nodiscard]] Result<ReplayResult> for_each_record(fs::Fs& fs, const std::string& dir,
-                                                   uint64_t from_seq, uint64_t expect_epoch,
-                                                   const std::array<std::byte, 16>& uuid,
-                                                   uint32_t max_record,
-                                                   const RecordVisitor& visitor);
+[[nodiscard]] Result<ReplayResult> for_each_record(
+    fs::Fs& filesystem, const std::string& dir, uint64_t from_seq, uint64_t expect_epoch,
+    const std::array<std::byte, fs::kUuidBytes>& uuid, uint32_t max_record,
+    const RecordVisitor& visitor);
 
-[[nodiscard]] Result<ReplayResult> read_segments(fs::Fs& fs, const std::string& dir,
+[[nodiscard]] Result<ReplayResult> read_segments(fs::Fs& filesystem, const std::string& dir,
                                                  uint64_t from_seq, uint64_t expect_epoch,
-                                                 const std::array<std::byte, 16>& uuid,
+                                                 const std::array<std::byte, fs::kUuidBytes>& uuid,
                                                  uint32_t max_record);
 
 }  // namespace vesta::wal

@@ -29,17 +29,27 @@ struct TestHooks {
   std::function<void()> before_reply;
 };
 
+inline constexpr uint32_t kDefaultEngineBatchMaxRecords = 64;
+inline constexpr uint32_t kDefaultEngineBatchMaxUs = 1000;
+inline constexpr uint32_t kDefaultEngineK = 8;
+inline constexpr uint64_t kDefaultEngineRetryHorizonR = 100000;
+inline constexpr uint64_t kDefaultEngineSegmentMaxBytes = 64ULL << 20;
+inline constexpr uint64_t kDefaultEngineBlobInlineThreshold = 16ULL << 10;
+inline constexpr uint64_t kDefaultEngineQueueMaxItems = 4096;
+inline constexpr uint64_t kDefaultEngineQueueMaxBytes = 64ULL << 20;
+inline constexpr uint64_t kDefaultEngineBlobGraceMs = 60000;
+
 struct Options {
   std::string dir;
-  uint32_t batch_max_records = 64;
-  uint32_t batch_max_us = 1000;
-  uint32_t K = 8;
-  uint64_t retry_horizon_R = 100000;
-  uint64_t segment_max_bytes = 64ULL << 20;
-  uint64_t blob_inline_threshold = 16ULL << 10;
-  uint64_t queue_max_items = 4096;
-  uint64_t queue_max_bytes = 64ULL << 20;
-  uint64_t blob_grace_ms = 60000;
+  uint32_t batch_max_records = kDefaultEngineBatchMaxRecords;
+  uint32_t batch_max_us = kDefaultEngineBatchMaxUs;
+  uint32_t K = kDefaultEngineK;
+  uint64_t retry_horizon_R = kDefaultEngineRetryHorizonR;
+  uint64_t segment_max_bytes = kDefaultEngineSegmentMaxBytes;
+  uint64_t blob_inline_threshold = kDefaultEngineBlobInlineThreshold;
+  uint64_t queue_max_items = kDefaultEngineQueueMaxItems;
+  uint64_t queue_max_bytes = kDefaultEngineQueueMaxBytes;
+  uint64_t blob_grace_ms = kDefaultEngineBlobGraceMs;
   session::Limits limits;
   Clock* clock = nullptr;
   bool manual_writer = false;
@@ -64,10 +74,12 @@ using Completion = std::function<void(Result<session::MutationResult>)>;
 
 class Engine {
  public:
-  [[nodiscard]] static Result<std::unique_ptr<Engine>> open(fs::Fs& fs, Options options);
+  [[nodiscard]] static Result<std::unique_ptr<Engine>> open(fs::Fs& filesystem, Options options);
   ~Engine();
   Engine(const Engine&) = delete;
   Engine& operator=(const Engine&) = delete;
+  Engine(Engine&&) = delete;
+  Engine& operator=(Engine&&) = delete;
 
   void submit(session::Mutation mutation, Completion done);
   [[nodiscard]] bool step_batch();
@@ -78,9 +90,9 @@ class Engine {
   [[nodiscard]] Result<std::string> get_blob(const std::string& tenant, const std::string& session,
                                              uint64_t version, const std::string& key,
                                              uint32_t item, uint64_t off, uint64_t len);
-  [[nodiscard]] Result<std::string> read_blob_for_cache(const std::string& tenant,
-                                                        const std::array<std::byte, 32>& digest,
-                                                        uint64_t length);
+  [[nodiscard]] Result<std::string> read_blob_for_cache(
+      const std::string& tenant, const std::array<std::byte, session::kDigestBytes>& digest,
+      uint64_t length);
   [[nodiscard]] Status snapshot_now();
   [[nodiscard]] bool write_path_open() const;
   [[nodiscard]] Stats stats(const std::string& tenant) const;

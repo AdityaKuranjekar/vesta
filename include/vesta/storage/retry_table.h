@@ -15,23 +15,26 @@
 
 namespace vesta::storage {
 
+inline constexpr size_t kRetryOpIdBytes = 16;
+inline constexpr size_t kRetryFingerprintBytes = 32;
+
 enum class Hit : uint8_t { kMiss, kSame, kReused };
 
-using OpId = std::array<std::byte, 16>;
-using Fingerprint = std::array<std::byte, 32>;
+using OpId = std::array<std::byte, kRetryOpIdBytes>;
+using Fingerprint = std::array<std::byte, kRetryFingerprintBytes>;
 
 class RetryTable {
  public:
   RetryTable();
-  RetryTable(const RetryTable&);
-  RetryTable& operator=(const RetryTable&);
-  RetryTable(RetryTable&&) noexcept;
-  RetryTable& operator=(RetryTable&&) noexcept;
+  RetryTable(const RetryTable& other);
+  RetryTable& operator=(const RetryTable& other);
+  RetryTable(RetryTable&& other) noexcept;
+  RetryTable& operator=(RetryTable&& other) noexcept;
   ~RetryTable();
 
   [[nodiscard]] std::pair<Hit, std::optional<session::MutationResult>> lookup(
-      const std::string& tenant, const OpId& op_id, const Fingerprint& fp) const;
-  void insert(const std::string& tenant, const OpId& op_id, const Fingerprint& fp,
+      const std::string& tenant, const OpId& op_id, const Fingerprint& fingerprint) const;
+  void insert(const std::string& tenant, const OpId& op_id, const Fingerprint& fingerprint,
               const session::MutationResult& result, uint64_t seq);
   void join_pending(const OpId& op_id,
                     std::function<void(Result<session::MutationResult>)> callback);

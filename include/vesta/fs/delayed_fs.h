@@ -21,9 +21,11 @@ class DelayedFs final : public Fs {
   ~DelayedFs() override;
   DelayedFs(const DelayedFs&) = delete;
   DelayedFs& operator=(const DelayedFs&) = delete;
+  DelayedFs(DelayedFs&&) = delete;
+  DelayedFs& operator=(DelayedFs&&) = delete;
 
   [[nodiscard]] Result<std::unique_ptr<File>> open(const std::string& path, OpenMode mode) override;
-  [[nodiscard]] Status rename(const std::string& from, const std::string& to) override;
+  [[nodiscard]] Status rename(const std::string& from, const std::string& target) override;
   [[nodiscard]] Status unlink(const std::string& path) override;
   [[nodiscard]] Status sync_dir(const std::string& dir) override;
   [[nodiscard]] Status mkdir(const std::string& path) override;

@@ -18,10 +18,13 @@
 
 namespace vesta::session {
 
+inline constexpr size_t kDigestBytes = 32;
+inline constexpr size_t kOpIdBytes = 16;
+
 enum class Lifecycle : uint8_t { kIdle, kRunning, kWaitingTool, kComplete };
 
 struct BlobRef {
-  std::array<std::byte, 32> sha256{};
+  std::array<std::byte, kDigestBytes> sha256{};
   uint64_t length = 0;
 };
 
@@ -56,12 +59,12 @@ struct Mutation {
   std::string tenant;
   std::string session;
   uint64_t expected_version = 0;
-  std::array<std::byte, 16> op_id{};
+  std::array<std::byte, kOpIdBytes> op_id{};
   std::vector<Patch> patches;
   std::optional<CheckpointAction> checkpoint;
   std::optional<Lifecycle> lifecycle;
   std::optional<int64_t> expected_resume_at_ms;
-  std::array<std::byte, 32> request_fingerprint{};
+  std::array<std::byte, kDigestBytes> request_fingerprint{};
 };
 
 struct MutationResult {
@@ -91,7 +94,7 @@ struct WalEntry {
 
 [[nodiscard]] Result<WalEntry> decode_wal_payload(std::string_view payload);
 
-[[nodiscard]] std::string_view lifecycle_name(Lifecycle);
-[[nodiscard]] Result<Lifecycle> parse_lifecycle(std::string_view);
+[[nodiscard]] std::string_view lifecycle_name(Lifecycle value);
+[[nodiscard]] Result<Lifecycle> parse_lifecycle(std::string_view name);
 
 }  // namespace vesta::session

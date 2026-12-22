@@ -23,7 +23,7 @@ class Counter {
 
 class Gauge {
  public:
-  void set(int64_t v) { value_.store(v, std::memory_order_relaxed); }
+  void set(int64_t value) { value_.store(value, std::memory_order_relaxed); }
   void add(int64_t delta) { value_.fetch_add(delta, std::memory_order_relaxed); }
   [[nodiscard]] int64_t value() const { return value_.load(std::memory_order_relaxed); }
 
@@ -35,11 +35,11 @@ inline constexpr size_t kHistogramBuckets = 40;
 
 class Histogram {
  public:
-  void observe(uint64_t v);
+  void observe(uint64_t value);
   [[nodiscard]] uint64_t count() const { return count_.load(std::memory_order_relaxed); }
   [[nodiscard]] uint64_t sum() const { return sum_.load(std::memory_order_relaxed); }
-  [[nodiscard]] uint64_t bucket(size_t i) const {
-    return buckets_[i].load(std::memory_order_relaxed);
+  [[nodiscard]] uint64_t bucket(size_t index) const {
+    return buckets_.at(index).load(std::memory_order_relaxed);
   }
 
  private:
@@ -54,6 +54,8 @@ class Registry {
   ~Registry();
   Registry(const Registry&) = delete;
   Registry& operator=(const Registry&) = delete;
+  Registry(Registry&&) = delete;
+  Registry& operator=(Registry&&) = delete;
 
   [[nodiscard]] Counter& counter(const std::string& name);
   [[nodiscard]] Gauge& gauge(const std::string& name);

@@ -32,22 +32,23 @@ struct [[nodiscard]] Status {
   Code code = Code::kOk;
   std::string msg;
   uint64_t current_version = 0;
-  bool ok() const { return code == Code::kOk; }
+  [[nodiscard]] bool ok() const { return code == Code::kOk; }
 };
 
 template <class T>
 using Result = std::expected<T, Status>;
 
-[[nodiscard]] std::string_view code_name(Code);
+[[nodiscard]] std::string_view code_name(Code code);
 
 [[nodiscard]] inline Status make_status(Code code, std::string msg = {},
                                         uint64_t current_version = 0) {
-  return Status{code, std::move(msg), current_version};
+  return Status{.code = code, .msg = std::move(msg), .current_version = current_version};
 }
 
 [[nodiscard]] inline std::unexpected<Status> make_error(Code code, std::string msg = {},
                                                         uint64_t current_version = 0) {
-  return std::unexpected<Status>(Status{code, std::move(msg), current_version});
+  return std::unexpected<Status>(
+      Status{.code = code, .msg = std::move(msg), .current_version = current_version});
 }
 
 [[noreturn]] void unimplemented(const char* what);

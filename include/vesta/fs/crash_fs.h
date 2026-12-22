@@ -25,7 +25,7 @@ enum class FaultKind : uint8_t {
 enum class CrashMode : uint8_t { kPrefix, kZeroTail, kRandomSubsetPages };
 
 struct CrashPoint : std::exception {
-  const char* what() const noexcept override { return "crash point"; }
+  [[nodiscard]] const char* what() const noexcept override { return "crash point"; }
 };
 
 class CrashFs final : public Fs {
@@ -34,6 +34,8 @@ class CrashFs final : public Fs {
   ~CrashFs() override;
   CrashFs(const CrashFs&) = delete;
   CrashFs& operator=(const CrashFs&) = delete;
+  CrashFs(CrashFs&&) = delete;
+  CrashFs& operator=(CrashFs&&) = delete;
 
   void crash(CrashMode mode = CrashMode::kPrefix);
   void arm_crash_at(uint64_t op_index);
@@ -46,7 +48,7 @@ class CrashFs final : public Fs {
   [[nodiscard]] Result<std::vector<std::byte>> durable_bytes(const std::string& path) const;
 
   [[nodiscard]] Result<std::unique_ptr<File>> open(const std::string& path, OpenMode mode) override;
-  [[nodiscard]] Status rename(const std::string& from, const std::string& to) override;
+  [[nodiscard]] Status rename(const std::string& from, const std::string& target) override;
   [[nodiscard]] Status unlink(const std::string& path) override;
   [[nodiscard]] Status sync_dir(const std::string& dir) override;
   [[nodiscard]] Status mkdir(const std::string& path) override;

@@ -7,9 +7,17 @@
 
 namespace vesta {
 
+inline constexpr int64_t kFakeClockStartMs = 1'000'000;
+inline constexpr int64_t kMicrosPerMilli = 1000;
+
 class Clock {
  public:
   virtual ~Clock() = default;
+  Clock() = default;
+  Clock(const Clock&) = default;
+  Clock& operator=(const Clock&) = default;
+  Clock(Clock&&) = default;
+  Clock& operator=(Clock&&) = default;
   virtual int64_t now_ms() = 0;
   virtual int64_t steady_us() = 0;
 };
@@ -30,15 +38,15 @@ class RealClock final : public Clock {
 
 class FakeClock final : public Clock {
  public:
-  explicit FakeClock(int64_t start_ms = 1'000'000) : wall_ms_(start_ms), steady_us_(0) {}
+  explicit FakeClock(int64_t start_ms = kFakeClockStartMs) : wall_ms_(start_ms), steady_us_(0) {}
   int64_t now_ms() override { return wall_ms_.load(); }
   int64_t steady_us() override { return steady_us_.load(); }
-  void advance_ms(int64_t ms) {
-    wall_ms_.fetch_add(ms);
-    steady_us_.fetch_add(ms * 1000);
+  void advance_ms(int64_t delta_ms) {
+    wall_ms_.fetch_add(delta_ms);
+    steady_us_.fetch_add(delta_ms * kMicrosPerMilli);
   }
-  void advance_us(int64_t us) { steady_us_.fetch_add(us); }
-  void set_wall_ms(int64_t ms) { wall_ms_.store(ms); }
+  void advance_us(int64_t delta_us) { steady_us_.fetch_add(delta_us); }
+  void set_wall_ms(int64_t delta_ms) { wall_ms_.store(delta_ms); }
 
  private:
   std::atomic<int64_t> wall_ms_;

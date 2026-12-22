@@ -19,7 +19,7 @@ How the engine is put together, and why.
 Decisions and the normative specification.
 
 - [Specification](spec.md): protocol, storage and recovery rules. Frozen; packets cite its `#anchors`.
-- [Architecture decision records](design/adr/): `ADR-001` to `ADR-016`, one decision each.
+- [Architecture decision records](design/adr/): `ADR-001` to `ADR-017`, one decision each.
 
 ## Testing
 
