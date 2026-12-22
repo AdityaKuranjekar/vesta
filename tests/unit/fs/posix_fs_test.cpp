@@ -386,5 +386,5 @@ TEST(UT_POSIXFS, LockExclusiveConflicts) {
   ASSERT_TRUE(fs2->lock_exclusive(lockfile).ok());
 }
 
-}  // namespace
-}  // namespace vesta::fs
+}
+}

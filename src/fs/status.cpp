@@ -47,4 +47,4 @@ void unimplemented(const char* what) {
   throw std::logic_error(std::string("unimplemented: ") + what);
 }
 
-}  // namespace vesta
+}

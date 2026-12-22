@@ -250,7 +250,7 @@ void crash_inode_random_pages(FileInode& inode, std::mt19937_64& rng) {
   inode.pending.clear();
 }
 
-}  // namespace
+}
 
 struct CrashFs::Impl {
   class CrashFile final : public File {
@@ -576,10 +576,10 @@ Result<std::unique_ptr<File>> CrashFs::open(const std::string& path, OpenMode mo
                                            mode != OpenMode::kRead);
 }
 
-Status CrashFs::rename(const std::string& from, const std::string& to) {
+Status CrashFs::rename(const std::string& from, const std::string& target) {
   std::lock_guard<std::mutex> lock(impl_->mu_);
   const std::string n_from = normalize_path(from);
-  const std::string n_to = normalize_path(to);
+  const std::string n_to = normalize_path(target);
   (void)impl_->begin_op_locked();
   impl_->trace_.push_back("rename " + n_from + " " + n_to);
   const auto [from_dir_path, from_name] = split_parent(n_from);
@@ -741,4 +741,4 @@ Status CrashFs::lock_exclusive(const std::string& lockfile) {
   return Status{};
 }
 
-}  // namespace vesta::fs
+}

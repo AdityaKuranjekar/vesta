@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -23,39 +24,48 @@
 namespace vesta::fs {
 namespace {
 
+constexpr mode_t kFilePermissions = 0644;
+constexpr mode_t kDirPermissions = 0755;
+constexpr size_t kUuidVersionIndex = 6;
+constexpr size_t kUuidVariantIndex = 8;
+constexpr std::byte kUuidVersionMask{0x0f};
+constexpr std::byte kUuidVersion4{0x40};
+constexpr std::byte kUuidVariantMask{0x3f};
+constexpr std::byte kUuidVariantRfc{0x80};
+
 struct ErrnoEntry {
   int code;
   const char* name;
 };
 
 constexpr std::array<ErrnoEntry, 27> kErrnoTable{{
-    {EACCES, "EACCES"},
-    {EAGAIN, "EAGAIN"},
-    {EBADF, "EBADF"},
-    {EBUSY, "EBUSY"},
-    {EDQUOT, "EDQUOT"},
-    {EEXIST, "EEXIST"},
-    {EFAULT, "EFAULT"},
-    {EFBIG, "EFBIG"},
-    {EINTR, "EINTR"},
-    {EINVAL, "EINVAL"},
-    {EIO, "EIO"},
-    {EISDIR, "EISDIR"},
-    {ELOOP, "ELOOP"},
-    {EMFILE, "EMFILE"},
-    {ENAMETOOLONG, "ENAMETOOLONG"},
-    {ENFILE, "ENFILE"},
-    {ENODEV, "ENODEV"},
-    {ENOENT, "ENOENT"},
-    {ENOMEM, "ENOMEM"},
-    {ENOSPC, "ENOSPC"},
-    {ENOTDIR, "ENOTDIR"},
-    {ENOTEMPTY, "ENOTEMPTY"},
-    {EOPNOTSUPP, "EOPNOTSUPP"},
-    {EOVERFLOW, "EOVERFLOW"},
-    {EPERM, "EPERM"},
-    {EROFS, "EROFS"},
-    {EXDEV, "EXDEV"},
+    {.code = EACCES, .name = "EACCES"},
+    {.code = EAGAIN, .name = "EAGAIN"},
+    {.code = EBADF, .name = "EBADF"},
+    {.code = EBUSY, .name = "EBUSY"},
+    {.code = EDQUOT, .name = "EDQUOT"},
+    {.code = EEXIST, .name = "EEXIST"},
+    {.code = EFAULT, .name = "EFAULT"},
+    {.code = EFBIG, .name = "EFBIG"},
+    {.code = EINTR, .name = "EINTR"},
+    {.code = EINVAL, .name = "EINVAL"},
+    {.code = EIO, .name = "EIO"},
+    {.code = EISDIR, .name = "EISDIR"},
+    {.code = ELOOP, .name = "ELOOP"},
+    {.code = EMFILE, .name = "EMFILE"},
+    {.code = ENAMETOOLONG, .name = "ENAMETOOLONG"},
+    {.code = ENFILE, .name = "ENFILE"},
+    {.code = ENODEV, .name = "ENODEV"},
+    {.code = ENOENT, .name = "ENOENT"},
+    {.code = ENOMEM, .name = "ENOMEM"},
+    {.code = ENOSPC, .name = "ENOSPC"},
+    {.code = ENOTDIR, .name = "ENOTDIR"},
+    {.code = ENOTEMPTY, .name = "ENOTEMPTY"},
+    {.code = EOPNOTSUPP, .name = "EOPNOTSUPP"},
+    {.code = EOVERFLOW, .name = "EOVERFLOW"},
+    {.code = EPERM, .name = "EPERM"},
+    {.code = EROFS, .name = "EROFS"},
+    {.code = EXDEV, .name = "EXDEV"},
 }};
 
 std::string errno_name(int err) {
@@ -73,9 +83,9 @@ std::unexpected<Status> io_error(int err) { return make_error(Code::kIoError, er
 
 int open_retry_eintr(const char* path, int flags, mode_t mode) {
   while (true) {
-    const int fd = ::open(path, flags, mode);
-    if (fd >= 0 || errno != EINTR) {
-      return fd;
+    const int descriptor = std::invoke(::open, path, flags, mode);
+    if (descriptor >= 0 || errno != EINTR) {
+      return descriptor;
     }
   }
 }
@@ -86,7 +96,7 @@ bool fits_off_t(uint64_t value) {
 
 class PosixFile final : public File {
  public:
-  explicit PosixFile(int fd) : fd_(fd) {}
+  explicit PosixFile(int descriptor) : fd_(descriptor) {}
   ~PosixFile() override {
     if (fd_ >= 0) {
       ::close(fd_);
@@ -94,6 +104,8 @@ class PosixFile final : public File {
   }
   PosixFile(const PosixFile&) = delete;
   PosixFile& operator=(const PosixFile&) = delete;
+  PosixFile(PosixFile&&) = delete;
+  PosixFile& operator=(PosixFile&&) = delete;
 
   Result<size_t> write_at(uint64_t off, std::span<const std::byte> data) override {
     if (data.empty()) {
@@ -103,9 +115,9 @@ class PosixFile final : public File {
       return io_error(EINVAL);
     }
     while (true) {
-      const ssize_t n = ::pwrite(fd_, data.data(), data.size(), static_cast<off_t>(off));
-      if (n >= 0) {
-        return static_cast<size_t>(n);
+      const ssize_t transferred = ::pwrite(fd_, data.data(), data.size(), static_cast<off_t>(off));
+      if (transferred >= 0) {
+        return static_cast<size_t>(transferred);
       }
       if (errno != EINTR) {
         return io_error(errno);
@@ -121,9 +133,9 @@ class PosixFile final : public File {
       return io_error(EINVAL);
     }
     while (true) {
-      const ssize_t n = ::pread(fd_, out.data(), out.size(), static_cast<off_t>(off));
-      if (n >= 0) {
-        return static_cast<size_t>(n);
+      const ssize_t transferred = ::pread(fd_, out.data(), out.size(), static_cast<off_t>(off));
+      if (transferred >= 0) {
+        return static_cast<size_t>(transferred);
       }
       if (errno != EINTR) {
         return io_error(errno);
@@ -146,14 +158,14 @@ class PosixFile final : public File {
   }
 
   Result<uint64_t> size() override {
-    struct stat st{};
-    if (::fstat(fd_, &st) != 0) {
+    struct stat info{};
+    if (::fstat(fd_, &info) != 0) {
       return io_error(errno);
     }
-    if (st.st_size < 0) {
+    if (info.st_size < 0) {
       return io_error(EINVAL);
     }
-    return static_cast<uint64_t>(st.st_size);
+    return static_cast<uint64_t>(info.st_size);
   }
 
   Status truncate(uint64_t new_size) override {
@@ -176,10 +188,15 @@ class PosixFile final : public File {
 
 class PosixFs final : public Fs {
  public:
+  PosixFs() = default;
+  PosixFs(const PosixFs&) = delete;
+  PosixFs& operator=(const PosixFs&) = delete;
+  PosixFs(PosixFs&&) = delete;
+  PosixFs& operator=(PosixFs&&) = delete;
   ~PosixFs() override {
     std::lock_guard<std::mutex> lock(mu_);
-    for (int fd : lock_fds_) {
-      ::close(fd);
+    for (int descriptor : lock_fds_) {
+      ::close(descriptor);
     }
   }
 
@@ -192,21 +209,21 @@ class PosixFs final : public Fs {
         break;
       case OpenMode::kCreateExcl:
         flags |= O_RDWR | O_CREAT | O_EXCL;
-        perm = 0644;
+        perm = kFilePermissions;
         break;
       case OpenMode::kReadWrite:
         flags |= O_RDWR;
         break;
     }
-    const int fd = open_retry_eintr(path.c_str(), flags, perm);
-    if (fd < 0) {
+    const int descriptor = open_retry_eintr(path.c_str(), flags, perm);
+    if (descriptor < 0) {
       return io_error(errno);
     }
-    return std::make_unique<PosixFile>(fd);
+    return std::make_unique<PosixFile>(descriptor);
   }
 
-  Status rename(const std::string& from, const std::string& to) override {
-    if (::rename(from.c_str(), to.c_str()) == 0) {
+  Status rename(const std::string& from, const std::string& target) override {
+    if (::rename(from.c_str(), target.c_str()) == 0) {
       return make_status(Code::kOk);
     }
     return io_status(errno);
@@ -220,39 +237,39 @@ class PosixFs final : public Fs {
   }
 
   Status sync_dir(const std::string& dir) override {
-    const int fd = open_retry_eintr(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
-    if (fd < 0) {
+    const int descriptor = open_retry_eintr(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
+    if (descriptor < 0) {
       return io_status(errno);
     }
-    const int rc = ::fsync(fd);
+    const int result = ::fsync(descriptor);
     const int saved = errno;
-    ::close(fd);
-    if (rc != 0) {
+    ::close(descriptor);
+    if (result != 0) {
       return io_status(saved);
     }
     return make_status(Code::kOk);
   }
 
   Status mkdir(const std::string& path) override {
-    if (::mkdir(path.c_str(), 0755) == 0) {
+    if (::mkdir(path.c_str(), kDirPermissions) == 0) {
       return make_status(Code::kOk);
     }
     return io_status(errno);
   }
 
   Result<std::vector<std::string>> list(const std::string& dir) override {
-    std::error_code ec;
-    std::filesystem::directory_iterator it(dir, ec);
-    if (ec) {
-      return io_error(ec.value());
+    std::error_code error;
+    std::filesystem::directory_iterator entry(dir, error);
+    if (error) {
+      return io_error(error.value());
     }
     std::vector<std::string> names;
     const std::filesystem::directory_iterator end;
-    while (it != end) {
-      names.push_back(it->path().filename().string());
-      it.increment(ec);
-      if (ec) {
-        return io_error(ec.value());
+    while (entry != end) {
+      names.push_back(entry->path().filename().string());
+      entry.increment(error);
+      if (error) {
+        return io_error(error.value());
       }
     }
     std::ranges::sort(names);
@@ -260,8 +277,8 @@ class PosixFs final : public Fs {
   }
 
   Result<bool> exists(const std::string& path) override {
-    struct stat st{};
-    if (::stat(path.c_str(), &st) == 0) {
+    struct stat info{};
+    if (::stat(path.c_str(), &info) == 0) {
       return true;
     }
     if (errno == ENOENT || errno == ENOTDIR) {
@@ -271,20 +288,21 @@ class PosixFs final : public Fs {
   }
 
   Status lock_exclusive(const std::string& lockfile) override {
-    const int fd = open_retry_eintr(lockfile.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-    if (fd < 0) {
+    const int descriptor =
+        open_retry_eintr(lockfile.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, kFilePermissions);
+    if (descriptor < 0) {
       return io_status(errno);
     }
-    while (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
+    while (::flock(descriptor, LOCK_EX | LOCK_NB) != 0) {
       if (errno == EINTR) {
         continue;
       }
       const int saved = errno;
-      ::close(fd);
+      ::close(descriptor);
       return io_status(saved);
     }
     std::lock_guard<std::mutex> lock(mu_);
-    lock_fds_.push_back(fd);
+    lock_fds_.push_back(descriptor);
     return make_status(Code::kOk);
   }
 
@@ -293,37 +311,39 @@ class PosixFs final : public Fs {
   std::vector<int> lock_fds_;
 };
 
-}  // namespace
+}
 
 std::unique_ptr<Fs> make_posix_fs() { return std::make_unique<PosixFs>(); }
 
-Result<std::array<std::byte, 16>> random_uuid() {
-  const int fd = open_retry_eintr("/dev/urandom", O_RDONLY | O_CLOEXEC, 0);
-  if (fd < 0) {
+Result<std::array<std::byte, kUuidBytes>> random_uuid() {
+  const int descriptor = open_retry_eintr("/dev/urandom", O_RDONLY | O_CLOEXEC, 0);
+  if (descriptor < 0) {
     return io_error(errno);
   }
-  std::array<std::byte, 16> out{};
+  std::array<std::byte, kUuidBytes> out{};
   size_t done = 0;
   while (done < out.size()) {
-    const ssize_t n = ::read(fd, out.data() + done, out.size() - done);
-    if (n > 0) {
-      done += static_cast<size_t>(n);
+    const ssize_t transferred = ::read(descriptor, out.data() + done, out.size() - done);
+    if (transferred > 0) {
+      done += static_cast<size_t>(transferred);
       continue;
     }
-    if (n == 0) {
-      ::close(fd);
+    if (transferred == 0) {
+      ::close(descriptor);
       return make_error(Code::kIoError, "EIO");
     }
     if (errno != EINTR) {
       const int saved = errno;
-      ::close(fd);
+      ::close(descriptor);
       return io_error(saved);
     }
   }
-  ::close(fd);
-  out[6] = (out[6] & std::byte{0x0f}) | std::byte{0x40};
-  out[8] = (out[8] & std::byte{0x3f}) | std::byte{0x80};
+  ::close(descriptor);
+  std::get<kUuidVersionIndex>(out) =
+      (std::get<kUuidVersionIndex>(out) & kUuidVersionMask) | kUuidVersion4;
+  std::get<kUuidVariantIndex>(out) =
+      (std::get<kUuidVariantIndex>(out) & kUuidVariantMask) | kUuidVariantRfc;
   return out;
 }
 
-}  // namespace vesta::fs
+}
