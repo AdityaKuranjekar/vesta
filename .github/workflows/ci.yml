@@ -27,7 +27,7 @@ jobs:
           sudo apt-get install -y g++-14 libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-gcc14-debug-${{ github.ref_name }}-${{ github.sha }}
@@ -36,7 +36,7 @@ jobs:
             ccache-gcc14-debug-
 
       - name: Cache FetchContent (_deps)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/debug/_deps
           key: deps-debug-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
@@ -65,7 +65,7 @@ jobs:
           sudo apt-get install -y g++-14 libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-gcc14-release-${{ github.ref_name }}-${{ github.sha }}
@@ -74,7 +74,7 @@ jobs:
             ccache-gcc14-release-
 
       - name: Cache FetchContent (_deps)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/release/_deps
           key: deps-release-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
@@ -103,7 +103,7 @@ jobs:
           sudo apt-get install -y clang-19 clang-tools-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-clang19-asan-${{ github.ref_name }}-${{ github.sha }}
@@ -112,7 +112,7 @@ jobs:
             ccache-clang19-asan-
 
       - name: Cache FetchContent (_deps)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/asan/_deps
           key: deps-asan-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
@@ -141,7 +141,7 @@ jobs:
           sudo apt-get install -y clang-19 clang-tools-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-clang19-tsan-${{ github.ref_name }}-${{ github.sha }}
@@ -150,7 +150,7 @@ jobs:
             ccache-clang19-tsan-
 
       - name: Cache FetchContent (_deps)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/tsan/_deps
           key: deps-tsan-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
@@ -181,7 +181,7 @@ jobs:
           sudo apt-get install -y clang-19 clang-tools-19 clang-tidy-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build pkg-config
 
       - name: Cache FetchContent (_deps)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/asan/_deps
           key: deps-asan-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
@@ -216,7 +216,7 @@ jobs:
           sudo apt-get install -y clang-19 clang-tools-19 lld-19 libclang-rt-19-dev libstdc++-14-dev libssl-dev cmake ninja-build ccache pkg-config
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-clang19-fuzz-${{ github.ref_name }}-${{ github.sha }}
@@ -225,7 +225,7 @@ jobs:
             ccache-clang19-fuzz-
 
       - name: Cache FetchContent (_deps)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/fuzz/_deps
           key: deps-fuzz-${{ hashFiles('CMakeLists.txt', 'cmake/deps.cmake') }}
