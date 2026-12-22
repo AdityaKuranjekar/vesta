@@ -3,7 +3,7 @@
 <rect width="1600" height="900" fill="#0d1117"/>
 <rect width="1600" height="900" fill="url(#g)"/>
 <text x="32" y="40" font-size="17" fill="#c9d1d9" text-anchor="start" font-weight="700">proof: invariant verification matrix, filled only where a test, target or recorded run exists</text>
-<text x="32" y="62" font-size="11" fill="#6e7681" text-anchor="start">source: tests/EXPECTED_TESTS.txt, tests/crash, tests/fuzz, CMakePresets.json, docs/crash-report.md, docs/spec.md section 7</text>
+<text x="32" y="62" font-size="11" fill="#6e7681" text-anchor="start">source: tests/EXPECTED_TESTS.txt, tests/crash, tests/fuzz, CMakePresets.json, docs/testing/crash-report.md, docs/spec.md section 7</text>
 <text x="40" y="108" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">INV</text>
 <text x="130" y="108" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">invariant</text>
 <text x="460" y="108" font-size="11.5" fill="#c9d1d9" text-anchor="start" font-weight="700">GoogleTest</text>
@@ -224,6 +224,6 @@
 <text x="1204" y="745" font-size="11" fill="#6e7681" text-anchor="start">-</text>
 <text x="1364" y="745" font-size="11" fill="#6e7681" text-anchor="start">-</text>
 <text x="32" y="784" font-size="11" fill="#8b949e" text-anchor="start">tests counted from tests/EXPECTED_TESTS.txt INV_n.* entries. ASan/UBSan and TSan run the same ctest suite (CMake presets asan, tsan).</text>
-<text x="32" y="802" font-size="11" fill="#8b949e" text-anchor="start">CrashFs: tests/crash cut sweeps; INV_1.CrashAtEveryBoundary loops seeds 1..200. LazyFS: docs/crash-report.md, mode live, 20 of 20 seeds, 0 lost acks.</text>
+<text x="32" y="802" font-size="11" fill="#8b949e" text-anchor="start">CrashFs: tests/crash cut sweeps; INV_1.CrashAtEveryBoundary loops seeds 1..200. LazyFS: docs/testing/crash-report.md, mode live, 20 of 20 seeds, 0 lost acks.</text>
 <text x="32" y="820" font-size="11" fill="#8b949e" text-anchor="start">neg. control: VESTA_TEST_OMIT_SYNC drops the batch fdatasync; INV_1.NegativeControlLostAck must fail the sweep. INV-13..15 are v1.1; INV-16 has no test file in tree yet.</text>
 </svg>

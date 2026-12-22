@@ -132,7 +132,7 @@ flowchart TD
 
 ![Invariant verification matrix](assets/readme/proof.png)
 
-Every invariant is registered verbatim as a CTest target (see [`docs/invariants.md`](docs/invariants.md)):
+Every invariant is registered verbatim as a CTest target (see [`docs/testing/invariants.md`](docs/testing/invariants.md)):
 
 | CTest | Invariant | What It Verifies | Test File(s) |
 |---|---|---|---|
@@ -158,7 +158,7 @@ Every invariant is registered verbatim as a CTest target (see [`docs/invariants.
 ## Benchmarks
 
 <!-- VESTA_RESULTS:START -->
-*Numbers below come from committed files under `benchmarks/results/2026-12-21/` and [`docs/crash-report.md`](docs/crash-report.md); anything not measured says `not run`.*
+*Numbers below come from committed files under `benchmarks/results/2026-12-21/` and [`docs/testing/crash-report.md`](docs/testing/crash-report.md); anything not measured says `not run`.*
 
 *Provenance: commit `67541c2` measured on a **dirty** tree (`machine.txt`: `git_dirty: dirty`), WSL2 Ubuntu 24.04 on `ext4`, Intel i7-14700HX, Release preset. Latency cells are single closed-loop 5 s runs with no repetitions; `bench_commit` has 5 repetitions with 12% to 49% cv on WSL2. Treat every figure as indicative, not a point estimate. Raw files: [`machine.txt`](benchmarks/results/2026-12-21/machine.txt), [`STATUS.md`](benchmarks/results/2026-12-21/STATUS.md).*
 
@@ -166,7 +166,7 @@ Every invariant is registered verbatim as a CTest target (see [`docs/invariants.
 
 | Suite | Scope / Seeds | Confirmed Writes Lost | Negative Control (`VESTA_TEST_OMIT_SYNC=1`) | Median Recovery | Artifact |
 |---|---|---:|---|---:|---|
-| CrashFs (`INV-1`) | 200 seeds, 0 failures (ASan/UBSan CTest at `67541c2`) | 0 | not run in this item | not run | [`docs/crash-report.md`](docs/crash-report.md) |
+| CrashFs (`INV-1`) | 200 seeds, 0 failures (ASan/UBSan CTest at `67541c2`) | 0 | not run in this item | not run | [`docs/testing/crash-report.md`](docs/testing/crash-report.md) |
 | LazyFS on WSL2 `ext4` | 20 of 20 seeds passed, 800 acknowledged ops | 0 | caught | 107.5 ms | `benchmarks/results/c50b6a3/lazyfs/summary.json` (runner commit `c50b6a3`) |
 
 ![Crash-testing proof card](assets/readme/proof_card.png)
@@ -199,7 +199,7 @@ All 12 cells are in the CSV. With one client, batch 16 and 64 are slower than ba
 
 ### Commit Path Profile
 
--style CPU profile of  (Release,  999 Hz, DWARF call graphs, 409 samples) rendered with FlameGraph; most on-CPU time is WAL payload encoding ( 60.9%, of which JSON quoting 30.3% and Base64 21.8%). Time blocked in  is off-CPU and does not appear. Commands, provenance and full tables: [](docs/perf-commit-profile.md).
+-style CPU profile of  (Release,  999 Hz, DWARF call graphs, 409 samples) rendered with FlameGraph; most on-CPU time is WAL payload encoding ( 60.9%, of which JSON quoting 30.3% and Base64 21.8%). Time blocked in  is off-CPU and does not appear. Commands, provenance and full tables: [](docs/operations/perf-commit-profile.md).
 
 [![Commit path flamegraph](assets/readme/flamegraph_commit.png)](assets/readme/flamegraph_commit.svg)
 
@@ -238,7 +238,7 @@ Reproduce: `bash scripts/bench/run.sh --grid --out <dir>`, `scripts/bench/run_la
 
 ## Observability
 
-`vestad` serves Prometheus text metrics and a health check on its management port. `docker compose --profile monitoring up -d --build` starts Prometheus and the Grafana dashboard `vesta-overview` ([`monitoring/grafana/dashboards/vesta-overview.json`](monitoring/grafana/dashboards/vesta-overview.json)). Metric names, labels and alert rules are documented in [`monitoring/README.md`](monitoring/README.md) and [`docs/wiki/metrics.md`](docs/wiki/metrics.md).
+`vestad` serves Prometheus text metrics and a health check on its management port. `docker compose --profile monitoring up -d --build` starts Prometheus and the Grafana dashboard `vesta-overview` ([`monitoring/grafana/dashboards/vesta-overview.json`](monitoring/grafana/dashboards/vesta-overview.json)). Metric names, labels and alert rules are documented in [`monitoring/README.md`](monitoring/README.md) and [`docs/reference/metrics.md`](docs/reference/metrics.md).
 
 ---
 
@@ -279,32 +279,32 @@ Reproduce: `bash scripts/bench/run.sh --grid --out <dir>`, `scripts/bench/run_la
 
 ## Roadmap
 
-v1.1 adds one primary and one follower with ordered durable replication and manual fenced promotion (`INV-13` to `INV-15`, [ADR-010](docs/adr/ADR-010.md), [ADR-011](docs/adr/ADR-011.md)). Automatic failover and consensus are out of scope.
+v1.1 adds one primary and one follower with ordered durable replication and manual fenced promotion (`INV-13` to `INV-15`, [ADR-010](docs/design/adr/ADR-010.md), [ADR-011](docs/design/adr/ADR-011.md)). Automatic failover and consensus are out of scope.
 
 ---
 
 ## Design Decisions
 
-Further context lives in the engineering narrative ([`docs/STORY.md`](docs/STORY.md)), the normative specification ([`docs/spec.md`](docs/spec.md)), and the executable invariant matrix ([`docs/invariants.md`](docs/invariants.md)).
+Further context lives in the engineering narrative ([`docs/STORY.md`](docs/STORY.md)), the normative specification ([`docs/spec.md`](docs/spec.md)), and the executable invariant matrix ([`docs/testing/invariants.md`](docs/testing/invariants.md)).
 
 | ADR | Decision |
 |---|---|
-| [ADR-001](docs/adr/ADR-001.md) | Single-node v1 release boundary so local crash durability gates v1.1 replication |
-| [ADR-002](docs/adr/ADR-002.md) | Versioned patches and named checkpoints instead of full-session overwrites |
-| [ADR-003](docs/adr/ADR-003.md) | Bounded length-prefixed JSON wire framing for early admission checks and stdlib SDKs |
-| [ADR-004](docs/adr/ADR-004.md) | Complete CRC32C WAL records as commit units with group-commit `fdatasync` |
-| [ADR-005](docs/adr/ADR-005.md) | Single WAL writer, post-sync publication as linearization point, fail-closed on I/O error |
-| [ADR-006](docs/adr/ADR-006.md) | Metadata snapshots (`VESTASNP`) cut at WAL segment boundaries for whole-segment GC |
-| [ADR-007](docs/adr/ADR-007.md) | Tenant-local SHA-256 content-addressed blobs and pinned mark-sweep GC under one gate |
-| [ADR-008](docs/adr/ADR-008.md) | WAL-sequence-bounded durable retry window (`entry_seq + R - 1`) for deterministic replay |
-| [ADR-009](docs/adr/ADR-009.md) | Per-tenant connect-time `AUTH` with constant-time token comparison and secret-free logs |
-| [ADR-010](docs/adr/ADR-010.md) | Primary-first durable replication ordering; follower persists blobs before WAL records |
-| [ADR-011](docs/adr/ADR-011.md) | Manual fenced promotion with epoch advancement and byte-capped catch-up history |
-| [ADR-012](docs/adr/ADR-012.md) | Simulated `CrashFs` unsynced-byte/dir loss plus FUSE-backed `LazyFS` and negative control |
-| [ADR-013](docs/adr/ADR-013.md) | Equal-budget paired-trace cache comparison charging full metadata and allocator overhead |
-| [ADR-014](docs/adr/ADR-014.md) | Mixed-model multi-agent work allocation with cross-family review on core storage paths |
-| [ADR-015](docs/adr/ADR-015.md) | Hand-written strict JSON parser rejecting duplicate keys, floats, unknown fields, and bad UTF-8 |
-| [ADR-016](docs/adr/ADR-016.md) | `CrashFs` zero-tail and non-prefix page-subset modes plus top-level `CrashPoint` boundary |
+| [ADR-001](docs/design/adr/ADR-001.md) | Single-node v1 release boundary so local crash durability gates v1.1 replication |
+| [ADR-002](docs/design/adr/ADR-002.md) | Versioned patches and named checkpoints instead of full-session overwrites |
+| [ADR-003](docs/design/adr/ADR-003.md) | Bounded length-prefixed JSON wire framing for early admission checks and stdlib SDKs |
+| [ADR-004](docs/design/adr/ADR-004.md) | Complete CRC32C WAL records as commit units with group-commit `fdatasync` |
+| [ADR-005](docs/design/adr/ADR-005.md) | Single WAL writer, post-sync publication as linearization point, fail-closed on I/O error |
+| [ADR-006](docs/design/adr/ADR-006.md) | Metadata snapshots (`VESTASNP`) cut at WAL segment boundaries for whole-segment GC |
+| [ADR-007](docs/design/adr/ADR-007.md) | Tenant-local SHA-256 content-addressed blobs and pinned mark-sweep GC under one gate |
+| [ADR-008](docs/design/adr/ADR-008.md) | WAL-sequence-bounded durable retry window (`entry_seq + R - 1`) for deterministic replay |
+| [ADR-009](docs/design/adr/ADR-009.md) | Per-tenant connect-time `AUTH` with constant-time token comparison and secret-free logs |
+| [ADR-010](docs/design/adr/ADR-010.md) | Primary-first durable replication ordering; follower persists blobs before WAL records |
+| [ADR-011](docs/design/adr/ADR-011.md) | Manual fenced promotion with epoch advancement and byte-capped catch-up history |
+| [ADR-012](docs/design/adr/ADR-012.md) | Simulated `CrashFs` unsynced-byte/dir loss plus FUSE-backed `LazyFS` and negative control |
+| [ADR-013](docs/design/adr/ADR-013.md) | Equal-budget paired-trace cache comparison charging full metadata and allocator overhead |
+| [ADR-014](docs/design/adr/ADR-014.md) | Mixed-model multi-agent work allocation with cross-family review on core storage paths |
+| [ADR-015](docs/design/adr/ADR-015.md) | Hand-written strict JSON parser rejecting duplicate keys, floats, unknown fields, and bad UTF-8 |
+| [ADR-016](docs/design/adr/ADR-016.md) | `CrashFs` zero-tail and non-prefix page-subset modes plus top-level `CrashPoint` boundary |
 
 ---
 
@@ -319,13 +319,13 @@ Further context lives in the engineering narrative ([`docs/STORY.md`](docs/STORY
 
 ## How This Was Built
 
-Vesta was designed and owned by Aditya Kuranjekar as a systems-engineering build executed with a multi-agent workflow (see [ADR-014](docs/adr/ADR-014.md)). Public interfaces (`include/vesta/**`), binary wire/WAL fixtures (`tests/fixtures/`), and the specification (`docs/spec.md`) were frozen up front; coding agents implemented isolated worktree tasks against those contracts and executable invariants (`INV-1`–`INV-16`). Every merge was gated by sanitizers (ASan/UBSan/TSan), `clang-tidy`, `vesta_lint.py`, `syscall_guard.sh`, and cross-family diff review on core persistence code (`src/fs`, `src/wal`, `src/storage`). The owner designed the architecture and invariants, reviewed every core storage change, and maintains full walkthrough ownership of the codebase.
+Vesta was designed and owned by Aditya Kuranjekar as a systems-engineering build executed with a multi-agent workflow (see [ADR-014](docs/design/adr/ADR-014.md)). Public interfaces (`include/vesta/**`), binary wire/WAL fixtures (`tests/fixtures/`), and the specification (`docs/spec.md`) were frozen up front; coding agents implemented isolated worktree tasks against those contracts and executable invariants (`INV-1`–`INV-16`). Every merge was gated by sanitizers (ASan/UBSan/TSan), `clang-tidy`, `vesta_lint.py`, `syscall_guard.sh`, and cross-family diff review on core persistence code (`src/fs`, `src/wal`, `src/storage`). The owner designed the architecture and invariants, reviewed every core storage change, and maintains full walkthrough ownership of the codebase.
 
 ---
 
 ## Contributing
 
-Run `cmake --preset asan && cmake --build --preset asan && ctest --preset asan` and `python3 scripts/lint/vesta_lint.py` before opening a pull request. Code style and task rules are in [`AGENTS.md`](AGENTS.md).
+Run `cmake --preset asan && cmake --build --preset asan && ctest --preset asan` and `python3 scripts/lint/vesta_lint.py` before opening a pull request. Code style and task rules are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
