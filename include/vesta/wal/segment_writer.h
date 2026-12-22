@@ -13,9 +13,9 @@ namespace vesta::wal {
 
 class SegmentWriter {
  public:
-  [[nodiscard]] static Result<SegmentWriter> create(fs::Fs& fs, std::string dir,
+  [[nodiscard]] static Result<SegmentWriter> create(fs::Fs& filesystem, std::string dir,
                                                     SegmentHeader header);
-  [[nodiscard]] static Result<SegmentWriter> resume(fs::Fs& fs, std::string path,
+  [[nodiscard]] static Result<SegmentWriter> resume(fs::Fs& filesystem, std::string path,
                                                     SegmentHeader header, uint64_t end_offset,
                                                     uint64_t next_seq);
 

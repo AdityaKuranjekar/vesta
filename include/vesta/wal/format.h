@@ -20,9 +20,11 @@ inline constexpr uint16_t kSegHeaderLen = 48;
 inline constexpr uint16_t kRecKindMutation = 1;
 inline constexpr size_t kRecHeaderLen = 48;
 inline constexpr size_t kRecOverhead = 52;
+inline constexpr size_t kStoreUuidBytes = 16;
+inline constexpr size_t kRecordOpIdBytes = 16;
 
 struct SegmentHeader {
-  std::array<std::byte, 16> store_uuid{};
+  std::array<std::byte, kStoreUuidBytes> store_uuid{};
   uint64_t first_seq = 1;
   uint64_t epoch = 1;
 };
@@ -32,10 +34,11 @@ struct RecordHeader {
   uint32_t total_size = 0;
   uint64_t epoch = 1;
   uint64_t seq = 0;
-  std::array<std::byte, 16> op_id{};
+  std::array<std::byte, kRecordOpIdBytes> op_id{};
 };
 
-[[nodiscard]] std::array<std::byte, 48> encode_segment_header(const SegmentHeader& header);
+[[nodiscard]] std::array<std::byte, kSegHeaderLen> encode_segment_header(
+    const SegmentHeader& header);
 [[nodiscard]] Result<SegmentHeader> decode_segment_header(std::span<const std::byte> bytes);
 [[nodiscard]] std::vector<std::byte> encode_record(const RecordHeader& header,
                                                    std::string_view json_payload);

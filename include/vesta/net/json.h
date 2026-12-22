@@ -13,10 +13,14 @@
 
 namespace vesta::net {
 
+inline constexpr uint32_t kDefaultJsonMaxDepth = 16;
+inline constexpr uint32_t kDefaultJsonMaxStringBytes = 8U << 20;
+inline constexpr uint32_t kDefaultJsonMaxTotalBytes = 16U << 20;
+
 struct JsonLimits {
-  uint32_t max_depth = 16;
-  uint32_t max_string_bytes = 8U << 20;
-  uint32_t max_total_bytes = 16U << 20;
+  uint32_t max_depth = kDefaultJsonMaxDepth;
+  uint32_t max_string_bytes = kDefaultJsonMaxStringBytes;
+  uint32_t max_total_bytes = kDefaultJsonMaxTotalBytes;
 };
 
 class JsonValue {
@@ -35,37 +39,37 @@ class JsonValue {
   [[nodiscard]] bool as_bool() const { return bool_; }
   [[nodiscard]] int64_t as_int() const { return int_; }
 
-  static JsonValue make_null() { return JsonValue(); }
-  static JsonValue make_bool(bool b) {
-    JsonValue v;
-    v.kind_ = Kind::kBool;
-    v.bool_ = b;
-    return v;
+  static JsonValue make_null() { return {}; }
+  static JsonValue make_bool(bool flag) {
+    JsonValue out;
+    out.kind_ = Kind::kBool;
+    out.bool_ = flag;
+    return out;
   }
-  static JsonValue make_int(int64_t i) {
-    JsonValue v;
-    v.kind_ = Kind::kInt;
-    v.int_ = i;
-    return v;
+  static JsonValue make_int(int64_t number) {
+    JsonValue out;
+    out.kind_ = Kind::kInt;
+    out.int_ = number;
+    return out;
   }
-  static JsonValue make_string(std::string s) {
-    JsonValue v;
-    v.kind_ = Kind::kString;
-    v.str_ = std::move(s);
-    return v;
+  static JsonValue make_string(std::string text) {
+    JsonValue out;
+    out.kind_ = Kind::kString;
+    out.str_ = std::move(text);
+    return out;
   }
   static JsonValue make_array(std::vector<JsonValue> items) {
-    JsonValue v;
-    v.kind_ = Kind::kArray;
-    v.vals_ = std::move(items);
-    return v;
+    JsonValue out;
+    out.kind_ = Kind::kArray;
+    out.vals_ = std::move(items);
+    return out;
   }
   static JsonValue make_object(std::vector<std::string> names, std::vector<JsonValue> values) {
-    JsonValue v;
-    v.kind_ = Kind::kObject;
-    v.keys_ = std::move(names);
-    v.vals_ = std::move(values);
-    return v;
+    JsonValue out;
+    out.kind_ = Kind::kObject;
+    out.keys_ = std::move(names);
+    out.vals_ = std::move(values);
+    return out;
   }
 
  private:
