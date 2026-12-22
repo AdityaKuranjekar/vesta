@@ -17,9 +17,9 @@ REQUIRED_SECTIONS = [
     "## The Promise",
     "## Architecture",
     "## How It Is Proven",
+    "## Results",
     "## Run It in 2 Commands",
     "## Tool Stack",
-    "## Results",
     "## Design Decisions",
     "## Known Limits",
     "## How This Was Built",
@@ -182,8 +182,9 @@ def main(argv: list[str] | None = None) -> int:
     text = args.readme.read_text(encoding="utf-8")
     errors: list[str] = []
 
-    if not text.lstrip().startswith("# Vesta"):
-        errors.append("README must start with '# Vesta'")
+    first_heading = next((ln for ln in text.splitlines() if ln.startswith("#")), "")
+    if first_heading.strip() != "# Vesta":
+        errors.append("README's first heading must be '# Vesta'")
 
     errors.extend(check_sections(text))
     link_errors, link_count, pending_count = check_links(text, REPO_ROOT)
