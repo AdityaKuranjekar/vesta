@@ -1,7 +1,9 @@
 // limits_test: every configured cap at N and N+1, config consistency, slow consumers and tenant isolation
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <functional>
+#include <optional>
 
 #include "support/client.h"
 
@@ -191,6 +193,7 @@ TEST(INV_7, SlowConsumer) {
   auto options = default_daemon_options();
   options.config.limits.max_item_bytes = 1ULL << 20;
   options.config.limits.blob_inline_threshold = 1ULL << 20;
+  options.config.wire.max_connections = 2;
   options.config.wire.request_timeout_ms = 5000;
   options.config.wire.queue_timeout_ms = 1500;
   sync_limits(options);
@@ -207,20 +210,25 @@ TEST(INV_7, SlowConsumer) {
   Client slow(daemon.port(), 4096);
   ASSERT_EQ(status_of(slow.auth("acme", "test-secret")), "OK");
   slow.send(R"({"op":"GET","session_id":"fat"})");
-  ASSERT_TRUE(slow.wait_readable(20000));
-  Client::idle(static_cast<int>(options.config.wire.request_timeout_ms) + 1000);
-  const auto received = slow.drain(1000);
-  EXPECT_GT(received, 0U);
-  EXPECT_LT(received, 2U << 20);
-  EXPECT_TRUE(slow.closed_by_peer());
+  using namespace std::chrono_literals;
+  const auto deadline = std::chrono::steady_clock::now() + 20s;
+  std::optional<Client> healthy;
+  do {
+    healthy.emplace(daemon.port());
+    if (status_of(healthy->auth("acme", "test-secret")) == "OK") break;
+    healthy.reset();
+    Client::idle(50);
+  } while (std::chrono::steady_clock::now() < deadline);
+  ASSERT_TRUE(healthy.has_value()) << "Slow consumer did not release its connection slot";
 
-  auto healthy = authed(daemon);
-  EXPECT_EQ(status_of(healthy.call(R"({"op":"HEALTH"})")), "OK");
+  const auto received = slow.drain_to_close(3000);
+  ASSERT_TRUE(received.has_value()) << "Slow consumer socket did not close";
+  EXPECT_GT(*received, 0U);
+  EXPECT_LT(*received, 2U << 20);
 
-  Client stalled(daemon.port());
-  ASSERT_EQ(status_of(stalled.auth("acme", "test-secret")), "OK");
-  stalled.send_raw(std::vector<std::byte>(3, std::byte{0}));
-  EXPECT_TRUE(stalled.closed_by_peer(8000));
+  EXPECT_EQ(status_of(healthy->call(R"({"op":"HEALTH"})")), "OK");
+  healthy->send_raw(std::vector<std::byte>(3, std::byte{0}));
+  EXPECT_TRUE(healthy->closed_by_peer(8000));
 }
 
 TEST(INV_12, BadToken) {
