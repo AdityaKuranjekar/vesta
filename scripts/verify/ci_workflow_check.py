@@ -354,7 +354,7 @@ def validate_nightly(nightly: dict, valid_presets: set[str], errors: list[str]) 
             ["g++-14", "libssl-dev", "cmake", "ninja-build", "ccache", "pkg-config"],
             errors,
         )
-        for needle in ("cmake --preset release", "cmake --build --preset release", "--quick"):
+        for needle in ("cmake --preset release", "cmake --build --preset release", "--benchmark_min_time"):
             if needle not in txt:
                 errors.append(f"nightly.yml:release-bench: missing '{needle}'")
 
