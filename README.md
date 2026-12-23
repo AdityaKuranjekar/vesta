@@ -170,6 +170,10 @@ Full matrix: [`docs/testing/invariants.md`](docs/testing/invariants.md).
 
 **In one line each:** 64 clients get about 9,900 commits a second at 6 ms p50, with one `fdatasync` for every 83 commits. Recovery replays the log at about 85 MB/s. With paused agents, the lifecycle-aware policies hit 23% to 39% where LRU hits 0.4%, at a 10% memory budget. Every number below links to the file it came from.
 
+**Where the CPU time goes:** encoding the log payload takes 60.9% of on-CPU time in the commit benchmark. Wider bars mean more CPU time. Waiting on `fdatasync` is off-CPU, so it does not show here. Click the image for the full SVG, or read [how it was measured](docs/operations/perf-commit-profile.md).
+
+<p align="center"><a href="assets/readme/flamegraph_commit.svg"><img src="assets/readme/flamegraph_commit.png" width="70%" alt="CPU flamegraph of the Vesta commit path"></a></p>
+
 <details>
 <summary><b>Full benchmark tables, provenance and how to reproduce</b></summary>
 
@@ -213,8 +217,6 @@ All 12 cells are in the CSV. With one client, batch 16 and 64 are slower than ba
 ### Commit Path Profile
 
 `perf`-style CPU profile of `bench_commit` (Release,  999 Hz, DWARF call graphs, 409 samples) rendered with FlameGraph; most on-CPU time is WAL payload encoding ( 60.9%, of which JSON quoting 30.3% and Base64 21.8%). Time blocked in `fdatasync` is off-CPU and does not appear. Commands, provenance and full tables: [`perf-commit-profile.md`](docs/operations/perf-commit-profile.md).
-
-[![Commit path flamegraph](assets/readme/flamegraph_commit.png)](assets/readme/flamegraph_commit.svg)
 
 Latency CCDF from the `vesta_commit_latency_seconds` histogram exported by `bench_commit` (306 batches at 1 record, 263 at 64). Points sit at the histogram's power-of-two bucket bounds; nothing is interpolated.
 
